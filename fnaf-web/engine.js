@@ -69,6 +69,7 @@
     this.mouseInside = false;
     this.keysDown = {};
     this.deferredInstallPrompt = null;
+    this.userExitedFullscreen = false;
     this.touchState = { active: false, startX: 0, startY: 0, lastX: 0, moved: 0 };
 
     // Timers de transicion de estado
@@ -259,6 +260,9 @@
 
     this.dom.btnStart.addEventListener('click', function () {
       self.audio.init();
+      if (self._isTouchDevice() && !self.userExitedFullscreen) {
+        self._enterFullscreen();
+      }
       self._startNight();
     });
 
@@ -298,6 +302,17 @@
     this.dom.btnHudFullscreen.addEventListener('click', function () {
       self._toggleFullscreen();
     });
+
+    // Activar pantalla completa automaticamente al primer toque en dispositivos moviles
+    function autoFullscreenOnTouch(e) {
+      if (!self._isTouchDevice() || self.userExitedFullscreen) return;
+      if (e.target && e.target.closest && e.target.closest('#btn-hud-fullscreen')) return;
+      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+        self._enterFullscreen();
+      }
+    }
+    document.addEventListener('pointerdown', autoFullscreenOnTouch, { passive: true });
+    document.addEventListener('click', autoFullscreenOnTouch, { passive: true });
 
     this.dom.btnInstallApp.addEventListener('click', function () {
       if (!self.deferredInstallPrompt) return;
@@ -365,6 +380,9 @@
     // Botones de fin de noche / Game Over
     this.dom.btnNextNight.addEventListener('click', function () {
       self.audio.init();
+      if (self._isTouchDevice() && !self.userExitedFullscreen) {
+        self._enterFullscreen();
+      }
       if (!self.isCustomNight && self.selectedNight < 5) {
         self.selectedNight += 1;
         self._applyNightPreset(self.selectedNight);
@@ -380,6 +398,9 @@
 
     this.dom.btnRetryNight.addEventListener('click', function () {
       self.audio.init();
+      if (self._isTouchDevice() && !self.userExitedFullscreen) {
+        self._enterFullscreen();
+      }
       self._startNight();
     });
 
@@ -514,16 +535,52 @@
     }
   };
 
-  GameEngine.prototype._toggleFullscreen = function () {
-    var el = document.getElementById('game-container') || document.documentElement;
-    if (!document.fullscreenElement && el.requestFullscreen) {
-      el.requestFullscreen().then(function () {
+  GameEngine.prototype._isTouchDevice = function () {
+    return (
+      (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+      'ontouchstart' in window ||
+      (navigator.maxTouchPoints && navigator.maxTouchPoints > 0)
+    );
+  };
+
+  GameEngine.prototype._enterFullscreen = function () {
+    var el = document.documentElement || document.getElementById('game-container');
+    var req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!document.fullscreenElement && !document.webkitFullscreenElement && req) {
+      var lockLandscape = function () {
         if (window.screen && window.screen.orientation && window.screen.orientation.lock) {
           window.screen.orientation.lock('landscape').catch(function () {});
         }
-      }).catch(function () {});
-    } else if (document.fullscreenElement && document.exitFullscreen) {
-      document.exitFullscreen().catch(function () {});
+      };
+      try {
+        var p = req.call(el, { navigationUI: 'hide' });
+        if (p && typeof p.then === 'function') {
+          p.then(lockLandscape).catch(function () {});
+        } else {
+          lockLandscape();
+        }
+      } catch (e) {
+        try {
+          var pFallback = req.call(el);
+          if (pFallback && typeof pFallback.then === 'function') {
+            pFallback.then(lockLandscape).catch(function () {});
+          }
+        } catch (err) {}
+      }
+    }
+  };
+
+  GameEngine.prototype._toggleFullscreen = function () {
+    if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+      this.userExitedFullscreen = false;
+      this._enterFullscreen();
+    } else {
+      this.userExitedFullscreen = true;
+      if (document.exitFullscreen) {
+        document.exitFullscreen().catch(function () {});
+      } else if (document.webkitExitFullscreen) {
+        document.webkitExitFullscreen();
+      }
     }
   };
 

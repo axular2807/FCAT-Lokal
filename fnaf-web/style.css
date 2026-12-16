@@ -19,7 +19,10 @@ body {
 
 #game-wrapper {
   width: 100vw;
+  width: 100dvw;
   height: 100vh;
+  height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -29,7 +32,9 @@ body {
 #game-container {
   position: relative;
   width: min(100vw, 177.7778vh);
+  width: min(100dvw, 177.7778dvh);
   height: min(56.25vw, 100vh);
+  height: min(56.25dvw, 100dvh);
   background: #000;
   border: 2px solid #21222b;
   box-shadow: 0 0 50px rgba(0, 0, 0, 0.95);
@@ -958,34 +963,38 @@ body {
 }
 
 @media (max-height: 540px), (max-width: 920px) {
+  #game-container {
+    border: none;
+  }
+
   #screen-menu,
   #screen-models {
     align-items: flex-start;
     overflow-y: auto;
-    padding: 12px 0;
+    padding: 10px 0;
   }
 
   .menu-layout {
-    gap: 14px;
+    gap: 12px;
     grid-template-columns: 1fr 1fr;
   }
 
   .menu-title {
-    font-size: clamp(22px, 3.6vw, 34px);
+    font-size: clamp(20px, 3.4vw, 32px);
     margin-bottom: 6px;
   }
 
   .menu-desc {
-    font-size: 12px;
-    margin-bottom: 10px;
+    font-size: 11.5px;
+    margin-bottom: 8px;
   }
 
   .config-card {
-    padding: 12px 14px;
+    padding: 10px 12px;
   }
 
   .models-panel {
-    gap: 10px;
+    gap: 8px;
   }
 
   .models-grid {
@@ -997,42 +1006,134 @@ body {
   }
 
   .hud-top-left {
-    top: 8px;
-    left: 10px;
+    top: 6px;
+    left: 8px;
+    gap: 5px;
+  }
+
+  .hud-chip {
+    padding: 4px 7px;
+    font-size: 10px;
   }
 
   .hud-top-right {
-    top: 8px;
-    right: 12px;
+    top: 6px;
+    right: 10px;
   }
 
   .hud-clock {
-    font-size: 22px;
+    font-size: 18px;
+  }
+
+  .hud-night {
+    font-size: 11px;
+  }
+
+  .hud-date {
+    font-size: 9px;
+  }
+
+  .mob-col {
+    top: 39%;
+    gap: 6px;
+  }
+
+  .mob-left {
+    left: 8px;
+  }
+
+  .mob-right {
+    right: 8px;
+  }
+
+  .mob-btn {
+    min-width: 58px;
+    padding: 7px 8px;
+    font-size: 10.5px;
   }
 
   .hud-bottom-left {
-    bottom: 8px;
-    left: 10px;
+    bottom: 6px;
+    left: 8px;
+    padding: 4px 7px;
+    background: rgba(6, 8, 14, 0.72);
+    border-radius: 5px;
   }
 
   .power-line,
   .usage-line,
   .awake-line,
   .choco-line {
-    font-size: 11px;
+    font-size: 10.5px;
+  }
+
+  .power-line {
+    margin-bottom: 3px;
+  }
+
+  .usage-bars .bar {
+    width: 9px;
+    height: 12px;
+  }
+
+  .awake-line {
+    margin-top: 4px;
+    gap: 5px;
+  }
+
+  .awake-track {
+    width: 68px;
+    height: 8px;
+  }
+
+  .choco-row {
+    gap: 6px;
+    margin-top: 4px;
+  }
+
+  .btn-choco {
+    padding: 3px 7px;
+    font-size: 10px;
   }
 
   .monitor-toggle-btn {
-    bottom: 8px;
-    padding: 8px 10px;
-    font-size: 12px;
-    width: min(300px, 40%);
+    bottom: 6px;
+    left: 58%;
+    padding: 7px 8px;
+    font-size: 11px;
+    width: min(230px, 34%);
+  }
+
+  .cctv-cam-header {
+    top: 38px;
+    left: 16px;
+  }
+
+  .cctv-cam-title {
+    font-size: 15px;
+  }
+
+  .cctv-cam-subtitle {
+    font-size: 10px;
   }
 
   .cctv-map-panel {
-    right: 12px;
-    bottom: 44px;
-    transform: scale(0.76);
+    right: 8px;
+    bottom: 38px;
+    transform: scale(0.64);
     transform-origin: bottom right;
   }
+}
+
+@media (display-mode: fullscreen) {
+  #game-container {
+    border: none;
+  }
+}
+
+:fullscreen #game-container,
+:-webkit-full-screen #game-container {
+  border: none;
+  width: min(100vw, 177.7778vh);
+  height: min(56.25vw, 100vh);
 }
