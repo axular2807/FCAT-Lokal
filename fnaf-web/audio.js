@@ -32,13 +32,27 @@
     this.musicBoxIndex = 0;
     this.musicBoxGlow = 0;
     this.musicBoxLastNoteTime = 0;
+    this._iosUnlocked = false;
   }
+
+  AudioEngine.prototype._unlockIOS = function () {
+    if (!this.ctx || this._iosUnlocked) return;
+    try {
+      var buf = this.ctx.createBuffer(1, 1, 22050);
+      var src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(this.ctx.destination);
+      src.start(0);
+      this._iosUnlocked = true;
+    } catch (e) {}
+  };
 
   AudioEngine.prototype.init = function () {
     if (this.ctx) {
-      if (this.ctx.state === 'suspended') {
+      if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
         this.ctx.resume().catch(function () {});
       }
+      this._unlockIOS();
       return true;
     }
 
@@ -63,6 +77,7 @@
       this.masterGain.connect(this.ctx.destination);
 
       this.noiseBuffer = this._createNoiseBuffer(2.0);
+      this._unlockIOS();
       return true;
     } catch (e) {
       this.ctx = null;

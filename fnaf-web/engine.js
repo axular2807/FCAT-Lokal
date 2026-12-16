@@ -25,9 +25,9 @@
     this.renderer = new window.FNAF.Renderer(this.canvas);
 
     this.state = STATES.MENU;
-    this.selectedNight = 1;
-    this.isCustomNight = false;
     this.unlockedNight = this._loadUnlockedNight();
+    this.selectedNight = Math.min(5, this.unlockedNight);
+    this.isCustomNight = false;
     this.timeScale = 1; // 1 = real (6 min), 4 = pruebas (1.5 min)
     this.radarEnabled = false;
 
@@ -75,6 +75,7 @@
     this.keysDown = {};
     this.deferredInstallPrompt = null;
     this.userExitedFullscreen = false;
+    this.lastTouchTime = 0;
     this.touchState = { active: false, startX: 0, startY: 0, lastX: 0, moved: 0 };
 
     // Timers de transicion de estado
@@ -92,7 +93,7 @@
 
     this._cacheDOM();
     this._bindEvents();
-    this._applyNightPreset(1);
+    this._applyNightPreset(this.selectedNight);
     this._syncMenuUI();
     this._setState(STATES.MENU);
 
@@ -112,7 +113,7 @@
     try {
       var raw = window.localStorage.getItem(STORAGE_KEY);
       var parsed = parseInt(raw, 10);
-      if (!isNaN(parsed) && parsed >= 1 && parsed <= 5) return parsed;
+      if (!isNaN(parsed) && parsed >= 1 && parsed <= 6) return parsed;
     } catch (e) {}
     return 1;
   };
@@ -162,6 +163,8 @@
       btnHudMenu: document.getElementById('btn-hud-menu'),
       portraitWarning: document.getElementById('portrait-warning'),
       btnDismissPortrait: document.getElementById('btn-dismiss-portrait'),
+      iosInstallModal: document.getElementById('ios-install-modal'),
+      btnCloseIosModal: document.getElementById('btn-close-ios-modal'),
       hudClock: document.getElementById('hud-clock'),
       hudNight: document.getElementById('hud-night'),
       hudDate: document.getElementById('hud-date'),
@@ -210,8 +213,13 @@
           self.isCustomNight = true;
           self.selectedNight = 5;
         } else {
+          var nightNum = parseInt(val, 10);
+          if (nightNum > self.unlockedNight) {
+            if (self.audio.ctx) self.audio.playButtonError();
+            return;
+          }
           self.isCustomNight = false;
-          self.selectedNight = parseInt(val, 10);
+          self.selectedNight = nightNum;
           self._applyNightPreset(self.selectedNight);
         }
         self._syncMenuUI();
@@ -296,6 +304,7 @@
 
     this.dom.btnHudMenu.addEventListener('click', function () {
       self.audio.stopAllLoops();
+      self._syncMenuUI();
       self._setState(STATES.MENU);
     });
 
@@ -305,7 +314,7 @@
 
     // Activar pantalla completa automaticamente al primer toque en dispositivos moviles
     function autoFullscreenOnTouch(e) {
-      if (!self._isTouchDevice() || self.userExitedFullscreen) return;
+      if (!self._isTouchDevice() || !self._supportsFullscreen() || self.userExitedFullscreen) return;
       if (e.target && e.target.closest && e.target.closest('#btn-hud-fullscreen')) return;
       if (!document.fullscreenElement && !document.webkitFullscreenElement) {
         self._enterFullscreen();
@@ -313,15 +322,40 @@
     }
     document.addEventListener('pointerdown', autoFullscreenOnTouch, { passive: true });
     document.addEventListener('click', autoFullscreenOnTouch, { passive: true });
+    document.addEventListener('touchstart', function () {
+      self.audio.init();
+    }, { passive: true });
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden && self.audio.ctx) {
+        self.audio.init();
+      }
+    });
+
+    if (this._isIOS() && !this._isStandalone()) {
+      this.dom.btnInstallApp.textContent = '📲 INSTALAR EN IPHONE';
+      this.dom.btnInstallApp.classList.remove('hidden');
+    }
+    if (!this._supportsFullscreen() && this._isStandalone() && this.dom.btnHudFullscreen) {
+      this.dom.btnHudFullscreen.classList.add('hidden');
+    }
 
     this.dom.btnInstallApp.addEventListener('click', function () {
-      if (!self.deferredInstallPrompt) return;
-      self.deferredInstallPrompt.prompt();
-      self.deferredInstallPrompt.userChoice.catch(function () {}).then(function () {
-        self.deferredInstallPrompt = null;
-        self.dom.btnInstallApp.classList.add('hidden');
-      });
+      if (self.deferredInstallPrompt) {
+        self.deferredInstallPrompt.prompt();
+        self.deferredInstallPrompt.userChoice.catch(function () {}).then(function () {
+          self.deferredInstallPrompt = null;
+          self.dom.btnInstallApp.classList.add('hidden');
+        });
+      } else if (self._isIOS() && !self._isStandalone() && self.dom.iosInstallModal) {
+        self.dom.iosInstallModal.classList.remove('hidden');
+      }
     });
+
+    if (this.dom.btnCloseIosModal && this.dom.iosInstallModal) {
+      this.dom.btnCloseIosModal.addEventListener('click', function () {
+        self.dom.iosInstallModal.classList.add('hidden');
+      });
+    }
 
     this.dom.btnDismissPortrait.addEventListener('click', function () {
       self.dom.portraitWarning.classList.add('dismissed');
@@ -370,7 +404,7 @@
         self._enterFullscreen();
       }
       if (!self.isCustomNight && self.selectedNight < 5) {
-        self.selectedNight += 1;
+        self.selectedNight = Math.min(5, Math.min(self.unlockedNight, self.selectedNight + 1));
         self._applyNightPreset(self.selectedNight);
       }
       self._startNight();
@@ -413,6 +447,7 @@
 
     this.canvas.addEventListener('mousedown', function (e) {
       if (e.button !== 0) return;
+      if (Date.now() - self.lastTouchTime < 500) return;
       self._handleOfficeTap(e.clientX, e.clientY);
     });
 
@@ -430,6 +465,7 @@
     this.canvas.addEventListener(
       'touchend',
       function (e) {
+        self.lastTouchTime = Date.now();
         if (self.state !== STATES.PLAYING || self.monitorOpen) return;
         if (e.changedTouches && e.changedTouches.length > 0) {
           var t = e.changedTouches[0];
@@ -526,6 +562,29 @@
     );
   };
 
+  GameEngine.prototype._isIOS = function () {
+    return (
+      /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    );
+  };
+
+  GameEngine.prototype._isStandalone = function () {
+    return (
+      window.navigator.standalone === true ||
+      !!(
+        window.matchMedia &&
+        (window.matchMedia('(display-mode: standalone)').matches ||
+          window.matchMedia('(display-mode: fullscreen)').matches)
+      )
+    );
+  };
+
+  GameEngine.prototype._supportsFullscreen = function () {
+    var el = document.documentElement || document.getElementById('game-container');
+    return !!(el && (el.requestFullscreen || el.webkitRequestFullscreen));
+  };
+
   GameEngine.prototype._enterFullscreen = function () {
     var el = document.documentElement || document.getElementById('game-container');
     var req = el.requestFullscreen || el.webkitRequestFullscreen;
@@ -554,6 +613,12 @@
   };
 
   GameEngine.prototype._toggleFullscreen = function () {
+    if (!this._supportsFullscreen()) {
+      if (this._isIOS() && !this._isStandalone() && this.dom.iosInstallModal) {
+        this.dom.iosInstallModal.classList.remove('hidden');
+      }
+      return;
+    }
     if (!document.fullscreenElement && !document.webkitFullscreenElement) {
       this.userExitedFullscreen = false;
       this._enterFullscreen();
@@ -610,9 +675,23 @@
 
   GameEngine.prototype._syncMenuUI = function () {
     for (var i = 0; i < this.nightButtons.length; i++) {
-      var attr = this.nightButtons[i].getAttribute('data-night');
-      var active = this.isCustomNight ? attr === 'custom' : attr === String(this.selectedNight);
-      this.nightButtons[i].classList.toggle('active', active);
+      var btn = this.nightButtons[i];
+      var attr = btn.getAttribute('data-night');
+      if (attr === 'custom') {
+        btn.disabled = false;
+        btn.classList.remove('locked', 'completed');
+        btn.classList.toggle('active', this.isCustomNight);
+      } else {
+        var num = parseInt(attr, 10);
+        var locked = num > this.unlockedNight;
+        var completed = num < this.unlockedNight;
+        btn.disabled = locked;
+        btn.classList.toggle('locked', locked);
+        btn.classList.toggle('completed', completed);
+        btn.textContent = locked ? '🔒 Noche ' + num : completed ? '✓ Noche ' + num : 'Noche ' + num;
+        btn.title = locked ? 'Completa la Noche ' + (num - 1) + ' para desbloquear' : '';
+        btn.classList.toggle('active', !this.isCustomNight && !locked && num === this.selectedNight);
+      }
     }
 
     this.dom.sliderBonnie.value = this.customLevels.bonnie;
@@ -627,7 +706,9 @@
     this.dom.valFreddy.textContent = String(this.customLevels.freddy);
     this.dom.valGolden.textContent = String(this.customLevels.golden_freddy);
 
-    this.dom.unlockedInfo.textContent = 'Progreso desbloqueado: Noche ' + this.unlockedNight + ' / 5';
+    this.dom.unlockedInfo.textContent = this.unlockedNight >= 6
+      ? 'Progreso: ¡Todas las noches completadas! (5 / 5 ★)'
+      : 'Progreso desbloqueado: Noche ' + this.unlockedNight + ' / 5';
     this._updateMuteButtons();
   };
 
@@ -684,6 +765,10 @@
   };
 
   GameEngine.prototype._startNight = function () {
+    if (!this.isCustomNight && this.selectedNight > this.unlockedNight) {
+      this.selectedNight = Math.min(5, this.unlockedNight);
+      this._applyNightPreset(this.selectedNight);
+    }
     this.audio.stopAllLoops();
 
     this.nightElapsed = 0;
@@ -930,16 +1015,24 @@
     this.audio.stopAllLoops();
     this.audio.playSixAMChime();
 
-    if (!this.isCustomNight && this.selectedNight >= this.unlockedNight && this.unlockedNight < 5) {
+    var newlyUnlocked = 0;
+    if (!this.isCustomNight && this.selectedNight >= this.unlockedNight && this.unlockedNight <= 5) {
       this.unlockedNight = this.selectedNight + 1;
       this._saveUnlockedNight(this.unlockedNight);
+      newlyUnlocked = this.unlockedNight;
     }
 
     this.winTimer = 0;
     this.dom.winClock.textContent = '5:59 AM';
-    this.dom.winSubtitle.textContent = this.isCustomNight
-      ? '¡CHOCOLATE A SALVO — PERSONALIZADA!'
-      : '¡SALVASTE EL CHOCOLATE — NOCHE ' + this.selectedNight + '!';
+    if (this.isCustomNight) {
+      this.dom.winSubtitle.textContent = '¡CHOCOLATE A SALVO — PERSONALIZADA!';
+    } else if (newlyUnlocked >= 2 && newlyUnlocked <= 5) {
+      this.dom.winSubtitle.textContent = '¡SALVASTE EL CHOCOLATE — NOCHE ' + newlyUnlocked + ' DESBLOQUEADA!';
+    } else if (newlyUnlocked === 6) {
+      this.dom.winSubtitle.textContent = '¡CAMPEÓN DE LOKAL ANDONI — 5 NOCHES COMPLETADAS!';
+    } else {
+      this.dom.winSubtitle.textContent = '¡SALVASTE EL CHOCOLATE — NOCHE ' + this.selectedNight + '!';
+    }
 
     this.dom.btnNextNight.classList.toggle('hidden', this.isCustomNight || this.selectedNight >= 5);
     this._setState(STATES.NIGHT_WIN);
