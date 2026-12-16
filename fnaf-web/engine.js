@@ -15,6 +15,8 @@
 
   var STORAGE_KEY = 'fnaf_web_unlocked_night_v1';
   var HOUR_DURATION_SEC = 60; // 1 hora del juego = 60s reales (total 6 minutos = 360s)
+  var CHOCO_MAX = 5;
+  var RESTOCK_DURATION = 2.8;
 
   function GameEngine() {
     this.canvas = document.getElementById('game-canvas');
@@ -52,10 +54,12 @@
     this.currentCam = 'CAM 1A';
     this.camDisrupted = false;
 
-    // Sistema de vigilia (sueno) y chocolate enrolado con humo
+    // Sistema de vigilia (sueno) y 5 chocolates con reposicion
     this.awake = 100.0;
-    this.chocoStock = 12;
+    this.chocoStock = CHOCO_MAX;
     this.smokeAnim = 0;
+    this.restocking = false;
+    this.restockTimer = 0;
     this.fellAsleep = false;
 
     // Susto en ventana al alumbrar por primera vez
@@ -64,6 +68,7 @@
 
     // Paneo horizontal de oficina
     this.panOffset = 0; // -240..240
+    this.touchPanTarget = null;
     this.mouseNormX = 0.5;
     this.mouseNormY = 0.5;
     this.mouseInside = false;
@@ -364,7 +369,11 @@
 
     this.dom.btnUseChoco.addEventListener('click', function () {
       self.audio.init();
-      self._useRolledChoco();
+      if (self.chocoStock <= 0) {
+        self._startChocoRestock();
+      } else {
+        self._useRolledChoco();
+      }
     });
 
     // Botones del minimapa CCTV
@@ -430,41 +439,12 @@
       self._handleOfficeTap(e.clientX, e.clientY);
     });
 
-    // Soporte tactil: deslizar horizontalmente para mirar + toque para interactuar en oficina
+    // Soporte tactil: tocar lado izq/der/centro para mover la camara + toque en botones/caja
     this.canvas.addEventListener(
       'touchstart',
       function (e) {
         self.audio.init();
         if (self.state !== STATES.PLAYING || self.monitorOpen) return;
-        if (e.touches.length > 0) {
-          var t = e.touches[0];
-          self.touchState.active = true;
-          self.touchState.startX = t.clientX;
-          self.touchState.startY = t.clientY;
-          self.touchState.lastX = t.clientX;
-          self.touchState.moved = 0;
-        }
-        e.preventDefault();
-      },
-      { passive: false }
-    );
-
-    this.canvas.addEventListener(
-      'touchmove',
-      function (e) {
-        if (!self.touchState.active || self.state !== STATES.PLAYING || self.monitorOpen) return;
-        if (e.touches.length > 0) {
-          var t = e.touches[0];
-          var dx = t.clientX - self.touchState.lastX;
-          var dy = t.clientY - self.touchState.startY;
-          self.touchState.lastX = t.clientX;
-          self.touchState.moved = Math.max(
-            self.touchState.moved,
-            Math.hypot(t.clientX - self.touchState.startX, dy)
-          );
-          var panMax = self.renderer.getPanMax();
-          self.panOffset = Math.max(-panMax, Math.min(panMax, self.panOffset - dx * 1.45));
-        }
         e.preventDefault();
       },
       { passive: false }
@@ -473,11 +453,24 @@
     this.canvas.addEventListener(
       'touchend',
       function (e) {
-        if (!self.touchState.active) return;
-        self.touchState.active = false;
-        if (self.touchState.moved < 14 && e.changedTouches && e.changedTouches.length > 0) {
+        if (self.state !== STATES.PLAYING || self.monitorOpen) return;
+        if (e.changedTouches && e.changedTouches.length > 0) {
           var t = e.changedTouches[0];
-          self._handleOfficeTap(t.clientX, t.clientY);
+          var handled = self._handleOfficeTap(t.clientX, t.clientY);
+          if (!handled) {
+            var rect = self.canvas.getBoundingClientRect();
+            if (rect.width > 0) {
+              var normX = (t.clientX - rect.left) / rect.width;
+              var panMax = self.renderer.getPanMax();
+              if (normX < 0.36) {
+                self.touchPanTarget = -panMax;
+              } else if (normX > 0.64) {
+                self.touchPanTarget = panMax;
+              } else {
+                self.touchPanTarget = 0;
+              }
+            }
+          }
         }
         e.preventDefault();
       },
@@ -502,6 +495,8 @@
         self._toggleLight('right');
       } else if (e.code === 'KeyF' && !self.monitorOpen) {
         self._useRolledChoco();
+      } else if (e.code === 'KeyR' && !self.monitorOpen) {
+        self._startChocoRestock();
       } else if (e.code === 'KeyM') {
         self.audio.toggleMute();
         self._updateMuteButtons();
@@ -515,24 +510,35 @@
 
   GameEngine.prototype._handleOfficeTap = function (clientX, clientY) {
     this.audio.init();
-    if (this.state !== STATES.PLAYING || this.monitorOpen) return;
+    if (this.state !== STATES.PLAYING || this.monitorOpen) return false;
 
     var pt = this._clientToLogical(clientX, clientY);
     var boxes = this.renderer.getOfficeHitboxes(this.panOffset);
 
     if (this._pointInBox(pt, boxes.leftDoorBtn)) {
       this._toggleDoor('left');
+      return true;
     } else if (this._pointInBox(pt, boxes.leftLightBtn)) {
       this._toggleLight('left');
+      return true;
     } else if (this._pointInBox(pt, boxes.rightDoorBtn)) {
       this._toggleDoor('right');
+      return true;
     } else if (this._pointInBox(pt, boxes.rightLightBtn)) {
       this._toggleLight('right');
+      return true;
     } else if (this._pointInBox(pt, boxes.freddyNose)) {
       this.audio.playNoseHonk();
+      return true;
     } else if (this._pointInBox(pt, boxes.chocoBox)) {
-      this._useRolledChoco();
+      if (this.chocoStock <= 0) {
+        this._startChocoRestock();
+      } else {
+        this._useRolledChoco();
+      }
+      return true;
     }
+    return false;
   };
 
   GameEngine.prototype._isTouchDevice = function () {
@@ -723,10 +729,13 @@
     this.bonnieWindowScared = false;
     this.chicaWindowScared = false;
     this.panOffset = 0;
+    this.touchPanTarget = null;
 
     this.awake = 100.0;
-    this.chocoStock = 12;
+    this.chocoStock = CHOCO_MAX;
     this.smokeAnim = 0;
+    this.restocking = false;
+    this.restockTimer = 0;
     this.fellAsleep = false;
     this.renderer.smokeParticles = [];
 
@@ -750,10 +759,10 @@
 
   GameEngine.prototype._useRolledChoco = function () {
     if (this.state !== STATES.PLAYING || this.monitorOpen) return;
-    if (this.smokeAnim > 0.35) return;
+    if (this.restocking || this.smokeAnim > 0.35) return;
 
     if (this.chocoStock <= 0) {
-      this.audio.playButtonError();
+      this._startChocoRestock();
       return;
     }
 
@@ -762,6 +771,15 @@
     this.awake = Math.min(100, this.awake + 42);
     this.audio.playSmokePuff();
     this.renderer.spawnSmokeBurst(26);
+    this._updateHUD();
+  };
+
+  GameEngine.prototype._startChocoRestock = function () {
+    if (this.state !== STATES.PLAYING || this.monitorOpen) return;
+    if (this.restocking || this.chocoStock >= CHOCO_MAX) return;
+    this.restocking = true;
+    this.restockTimer = RESTOCK_DURATION;
+    this.audio.playChocoRestock();
     this._updateHUD();
   };
 
@@ -822,6 +840,9 @@
     this.audio.playMonitorToggle(this.monitorOpen);
 
     if (this.monitorOpen) {
+      // Cancelar reposicion si sube el monitor
+      this.restocking = false;
+      this.restockTimer = 0;
       // Apaga las luces de pasillo al levantar el monitor (como en FNAF 1)
       this.leftLightOn = false;
       this.rightLightOn = false;
@@ -1041,27 +1062,56 @@
       return;
     }
 
-    // 3. PANEO HORIZONTAL EN OFICINA (bordes del raton o flechas)
+    // 3. PANEO HORIZONTAL EN OFICINA (bordes del raton, flechas o toque en movil)
     if (!this.monitorOpen) {
       var panMax = this.renderer.getPanMax();
       var panSpeed = 0;
 
-      if (this.keysDown.ArrowLeft) panSpeed -= 480;
-      if (this.keysDown.ArrowRight) panSpeed += 480;
+      if (this.keysDown.ArrowLeft) {
+        panSpeed -= 480;
+        this.touchPanTarget = null;
+      }
+      if (this.keysDown.ArrowRight) {
+        panSpeed += 480;
+        this.touchPanTarget = null;
+      }
 
       if (this.mouseInside) {
         if (this.mouseNormX < 0.28) {
           var strengthL = (0.28 - this.mouseNormX) / 0.28;
           panSpeed -= strengthL * 540;
+          this.touchPanTarget = null;
         } else if (this.mouseNormX > 0.72) {
           var strengthR = (this.mouseNormX - 0.72) / 0.28;
           panSpeed += strengthR * 540;
+          this.touchPanTarget = null;
         }
       }
 
       if (panSpeed !== 0) {
         this.panOffset = Math.max(-panMax, Math.min(panMax, this.panOffset + panSpeed * dt));
         this._updateCanvasCursor();
+      } else if (this.touchPanTarget !== null) {
+        var diff = this.touchPanTarget - this.panOffset;
+        var step = 1350 * dt;
+        if (Math.abs(diff) <= step) {
+          this.panOffset = this.touchPanTarget;
+          this.touchPanTarget = null;
+        } else {
+          this.panOffset += (diff > 0 ? 1 : -1) * step;
+        }
+        this._updateCanvasCursor();
+      }
+    }
+
+    // 3B. PROGRESO DE REPOSICION DE CHOCOLATES
+    if (this.restocking) {
+      this.restockTimer -= dt;
+      if (this.restockTimer <= 0) {
+        this.restocking = false;
+        this.restockTimer = 0;
+        this.chocoStock = CHOCO_MAX;
+        this.audio.playLightSwitch();
       }
     }
 
@@ -1145,15 +1195,27 @@
     }
 
     if (this.dom.hudChoco) {
-      var chocoDanger = this.ai.goldenFreddy.inOffice || this.jamLeft || this.jamRight || this.chocoStock <= 2;
+      var chocoDanger = this.ai.goldenFreddy.inOffice || this.jamLeft || this.jamRight || this.chocoStock <= 1;
       this.dom.hudChoco.innerHTML = chocoDanger
-        ? '🍫 Choco: <strong class="danger">' + this.chocoStock + '/12</strong>'
-        : '🍫 Choco: <strong>' + this.chocoStock + '/12</strong>';
+        ? '🍫 Choco: <strong class="danger">' + this.chocoStock + '/' + CHOCO_MAX + '</strong>'
+        : '🍫 Choco: <strong>' + this.chocoStock + '/' + CHOCO_MAX + '</strong>';
     }
 
     if (this.dom.btnUseChoco) {
-      this.dom.btnUseChoco.disabled =
-        this.state !== STATES.PLAYING || this.monitorOpen || this.chocoStock <= 0 || this.smokeAnim > 0.35;
+      if (this.restocking) {
+        this.dom.btnUseChoco.textContent = '📦 Agarrando...';
+        this.dom.btnUseChoco.className = 'btn-choco pointer-auto restock';
+        this.dom.btnUseChoco.disabled = true;
+      } else if (this.chocoStock <= 0) {
+        this.dom.btnUseChoco.textContent = '📦 Agarrar +5 [R]';
+        this.dom.btnUseChoco.className = 'btn-choco pointer-auto restock';
+        this.dom.btnUseChoco.disabled = this.state !== STATES.PLAYING || this.monitorOpen;
+      } else {
+        this.dom.btnUseChoco.textContent = '💨 Calada [F]';
+        this.dom.btnUseChoco.className = 'btn-choco pointer-auto';
+        this.dom.btnUseChoco.disabled =
+          this.state !== STATES.PLAYING || this.monitorOpen || this.smokeAnim > 0.35;
+      }
     }
 
     if (this.dom.mobileControls) {
@@ -1275,6 +1337,8 @@
         goldenFreddyInOffice: this.ai.goldenFreddy.inOffice,
         awake: this.awake,
         smokeAnim: this.smokeAnim,
+        chocoStock: this.chocoStock,
+        restockProgress: this.restocking ? Math.max(0.02, 1 - this.restockTimer / RESTOCK_DURATION) : 0,
         outageFreddyVisible: this.state === STATES.POWER_OUTAGE && this.outagePhase === 1,
         outageGlow: this.audio.getMusicBoxGlow()
       },

@@ -521,6 +521,16 @@ body {
   cursor: not-allowed;
 }
 
+.btn-choco.restock {
+  background: rgba(18, 66, 86, 0.92);
+  border-color: #4de8ff;
+  color: #e2fbff;
+}
+
+.btn-choco.restock:hover:not(:disabled) {
+  background: rgba(24, 92, 118, 0.98);
+}
+
 /* BOTON INFERIOR DE MONITOR */
 .monitor-toggle-btn {
   position: absolute;

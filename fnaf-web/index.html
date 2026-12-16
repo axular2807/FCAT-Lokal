@@ -9,10 +9,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Lokal Andoni">
   <title>5 Noches en Lokal Andoni</title>
-  <link rel="manifest" href="manifest.json?v=12">
+  <link rel="manifest" href="manifest.json?v=13">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
 </head>
 <body>
   <div id="game-wrapper">
@@ -51,7 +51,7 @@
             </div>
 
             <div class="controls-hint">
-              <strong>Controles:</strong> Ratón en bordes o <code>←</code>/<code>→</code> para mirar · Clic en paneles o <code>Q</code>/<code>A</code> (Izq) · <code>E</code>/<code>D</code> (Der) · <code>F</code> Calada choco · <code>Espacio</code> Monitor
+              <strong>Controles:</strong> Ratón/tocar bordes o <code>←</code>/<code>→</code> para mirar · Clic o <code>Q</code>/<code>A</code> (Izq) · <code>E</code>/<code>D</code> (Der) · <code>F</code> Calada · <code>R</code> Reponer · <code>Espacio</code> Monitor
             </div>
           </div>
 
@@ -189,7 +189,7 @@
           <button id="btn-hud-mute" type="button" class="hud-chip" title="Silenciar (M)">🔊 Audio</button>
           <button id="btn-hud-fullscreen" type="button" class="hud-chip" title="Pantalla completa">⛶ Pantalla</button>
           <button id="btn-hud-menu" type="button" class="hud-chip">✕ Salir</button>
-          <div class="key-legend">Q/A Izq · E/D Der · F Choco · Espacio Cam</div>
+          <div class="key-legend">Q/A Izq · E/D Der · F Choco · R Reponer · Espacio Cam</div>
         </div>
 
         <!-- Arriba Derecha: Reloj y Noche -->
@@ -219,8 +219,8 @@
             <strong id="hud-awake">100%</strong>
           </div>
           <div class="choco-row">
-            <div id="hud-choco" class="choco-line">🍫 Choco: <strong>12/12</strong></div>
-            <button id="btn-use-choco" type="button" class="btn-choco pointer-auto" title="Consumir papel enrolado (F)">💨 Calada [F]</button>
+            <div id="hud-choco" class="choco-line">🍫 Choco: <strong>5/5</strong></div>
+            <button id="btn-use-choco" type="button" class="btn-choco pointer-auto" title="Consumir o agarrar chocolates (F / R)">💨 Calada [F]</button>
           </div>
         </div>
 
@@ -308,9 +308,9 @@
   </div>
 
   <!-- Orden estricto de carga (sin ES modules para soportar file:// directo) -->
-  <script src="audio.js?v=12"></script>
-  <script src="ai.js?v=12"></script>
-  <script src="renderer.js?v=12"></script>
-  <script src="engine.js?v=12"></script>
+  <script src="audio.js?v=13"></script>
+  <script src="ai.js?v=13"></script>
+  <script src="renderer.js?v=13"></script>
+  <script src="engine.js?v=13"></script>
 </body>
 </html>

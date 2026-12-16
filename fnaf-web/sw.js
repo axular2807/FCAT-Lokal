@@ -1,4 +1,4 @@
-var CACHE_NAME = 'lokal-andoni-v13';
+var CACHE_NAME = 'lokal-andoni-v14';
 var ASSETS = [
   './',
   './index.html',

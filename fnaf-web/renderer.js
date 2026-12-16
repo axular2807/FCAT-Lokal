@@ -1466,7 +1466,7 @@
     ctx.strokeRect(1425, 120, 170, 490);
 
     // 4. DECORACION CENTRAL DE LA OFICINA (Poster, cables, escritorio, monitores, ventilador)
-    this._drawOfficeDecor(ctx, isOutage, time);
+    this._drawOfficeDecor(ctx, isOutage, time, state.chocoStock);
 
     // 5. PANELES DE BOTONES FISICOS (Izquierdo y Derecho)
     this._drawControlPanel(ctx, 64, 290, state.leftDoorClosed, state.leftLightOn, state.jamLeft, isOutage, 'IZQ');
@@ -1512,9 +1512,29 @@
       ctx.restore();
     }
 
-    // Papel enrolado en primera persona y humo en la oficina
+    // Papel enrolado en primera persona, humo y barra de reposicion en la oficina
     if (!isOutage) {
       this._drawFirstPersonRolledChoco(ctx, state.smokeAnim, time);
+      if (state.restockProgress && state.restockProgress > 0) {
+        var pct = Math.min(100, Math.round(state.restockProgress * 100));
+        ctx.save();
+        ctx.fillStyle = 'rgba(8, 10, 16, 0.88)';
+        ctx.fillRect(LOGICAL_W / 2 - 210, 104, 420, 56);
+        ctx.strokeStyle = '#d99b52';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(LOGICAL_W / 2 - 210, 104, 420, 56);
+
+        ctx.fillStyle = '#ffe5b4';
+        ctx.font = 'bold 14px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('AGARRANDO CHOCOLATES NUEVOS... ' + pct + '%', LOGICAL_W / 2, 126);
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+        ctx.fillRect(LOGICAL_W / 2 - 180, 136, 360, 12);
+        ctx.fillStyle = '#4de8ff';
+        ctx.fillRect(LOGICAL_W / 2 - 180, 136, 360 * Math.min(1, state.restockProgress), 12);
+        ctx.restore();
+      }
     }
     this._drawSmokeParticles(ctx, 1.0);
     this._drawSleepEyelids(ctx, state.awake, time);
@@ -1653,7 +1673,7 @@
     ctx.restore();
   };
 
-  Renderer.prototype._drawOfficeDecor = function (ctx, isOutage, time) {
+  Renderer.prototype._drawOfficeDecor = function (ctx, isOutage, time, chocoStock) {
     // Cables colgantes del techo
     ctx.save();
     ctx.strokeStyle = '#0c0c10';
@@ -1738,37 +1758,37 @@
     ctx.fillStyle = isOutage ? '#08080b' : '#17151c';
     ctx.fillRect(525, 521, 710, 199);
 
-    // RESERVA DE CHOCOLATE EN EL ESCRITORIO (lo que vienen a robar)
+    // RESERVA DE CHOCOLATE EN EL ESCRITORIO (0..5 piezas visibles)
     if (!isOutage) {
+      var stockCount = typeof chocoStock === 'number' ? chocoStock : 5;
       // Caja abierta con reserva de chocolate (izq del ventilador)
       ctx.fillStyle = '#633c1e';
       ctx.fillRect(675, 446, 118, 49);
-      ctx.strokeStyle = '#3b210e';
+      ctx.strokeStyle = stockCount <= 0 && Math.sin(time * 8) > 0 ? '#ff5252' : '#3b210e';
       ctx.lineWidth = 3;
       ctx.strokeRect(675, 446, 118, 49);
 
-      // Etiqueta frontal "CHOCOLATE"
-      ctx.fillStyle = '#e8cfa4';
+      // Etiqueta frontal "CHOCOLATE" o "VACIO"
+      ctx.fillStyle = stockCount <= 0 ? '#ffd6d6' : '#e8cfa4';
       ctx.fillRect(690, 463, 88, 22);
-      ctx.fillStyle = '#3a1d0b';
+      ctx.fillStyle = stockCount <= 0 ? '#a81212' : '#3a1d0b';
       ctx.font = 'bold 12px monospace';
       ctx.textAlign = 'center';
-      ctx.fillText('CHOCOLATE', 734, 478);
+      ctx.fillText(stockCount <= 0 ? 'VACÍO' : 'CHOCOLATE', 734, 478);
 
-      // Tabletas de chocolate asomando por arriba de la caja (con onzas)
-      ctx.fillStyle = '#d9b038';
-      ctx.fillRect(686, 424, 34, 24);
-      ctx.fillStyle = '#4a2411';
-      ctx.fillRect(690, 418, 26, 18);
-      ctx.strokeStyle = '#2d1408';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(693, 420, 9, 6);
-      ctx.strokeRect(704, 420, 9, 6);
-
-      ctx.fillStyle = '#c42b38';
-      ctx.fillRect(726, 428, 32, 20);
-      ctx.fillStyle = '#5c2e16';
-      ctx.fillRect(730, 420, 24, 18);
+      // Hasta 5 tabletas/piezas asomando por arriba de la caja segun chocoStock
+      var barWrappers = ['#d9b038', '#c42b38', '#4de8ff', '#9b4dff', '#39e663'];
+      for (var ch = 0; ch < Math.min(5, stockCount); ch++) {
+        var bx = 681 + ch * 21;
+        ctx.fillStyle = barWrappers[ch % barWrappers.length];
+        ctx.fillRect(bx, 426, 18, 22);
+        ctx.fillStyle = '#4a2411';
+        ctx.fillRect(bx + 2, 417, 14, 15);
+        ctx.strokeStyle = '#2d1408';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bx + 4, 419, 4, 5);
+        ctx.strokeRect(bx + 10, 419, 4, 5);
+      }
 
       // Tarro de crema de cacao junto a la caja
       ctx.fillStyle = '#3b1c0c';

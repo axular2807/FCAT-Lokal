@@ -934,5 +934,33 @@
     exhaleNoise.stop(now + 1.48);
   };
 
+  AudioEngine.prototype.playChocoRestock = function () {
+    if (!this.init()) return;
+    var now = this.ctx.currentTime;
+    var pulses = [0, 0.22, 0.48];
+    for (var i = 0; i < pulses.length; i++) {
+      var t = now + pulses[i];
+      var noise = this.ctx.createBufferSource();
+      noise.buffer = this.noiseBuffer;
+
+      var bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1200 + i * 350, t);
+      bp.frequency.linearRampToValueAtTime(2400, t + 0.14);
+      bp.Q.value = 1.8;
+
+      var gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.14, t + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+
+      noise.connect(bp);
+      bp.connect(gain);
+      gain.connect(this.compressor);
+      noise.start(t);
+      noise.stop(t + 0.17);
+    }
+  };
+
   window.FNAF.AudioEngine = AudioEngine;
 })();
