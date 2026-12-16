@@ -1,0 +1,1244 @@
+(function () {
+  'use strict';
+
+  window.FNAF = window.FNAF || {};
+
+  var STATES = {
+    MENU: 'MENU',
+    NIGHT_INTRO: 'NIGHT_INTRO',
+    PLAYING: 'PLAYING',
+    JUMPSCARE: 'JUMPSCARE',
+    POWER_OUTAGE: 'POWER_OUTAGE',
+    NIGHT_WIN: 'NIGHT_WIN',
+    GAME_OVER: 'GAME_OVER'
+  };
+
+  var STORAGE_KEY = 'fnaf_web_unlocked_night_v1';
+  var HOUR_DURATION_SEC = 60; // 1 hora del juego = 60s reales (total 6 minutos = 360s)
+
+  function GameEngine() {
+    this.canvas = document.getElementById('game-canvas');
+    this.audio = new window.FNAF.AudioEngine();
+    this.ai = new window.FNAF.AIManager(this.audio);
+    this.renderer = new window.FNAF.Renderer(this.canvas);
+
+    this.state = STATES.MENU;
+    this.selectedNight = 1;
+    this.isCustomNight = false;
+    this.unlockedNight = this._loadUnlockedNight();
+    this.timeScale = 1; // 1 = real (6 min), 4 = pruebas (1.5 min)
+    this.radarEnabled = false;
+
+    this.customLevels = { bonnie: 3, chica: 2, foxy: 1, freddy: 0, golden_freddy: 1 };
+    this.galleryOpen = false;
+    this.galleryDarkMode = false;
+
+    // Estado de partida
+    this.nightElapsed = 0; // segundos de juego escalados (0..360)
+    this.currentHour = 0; // 0 = 12 AM .. 5 = 5 AM, 6 = 6 AM
+    this.power = 100.0;
+    this.usageBars = 1;
+
+    this.leftDoorClosed = false;
+    this.rightDoorClosed = false;
+    this.leftDoorAnim = 0;
+    this.rightDoorAnim = 0;
+    this.leftLightOn = false;
+    this.rightLightOn = false;
+    this.jamLeft = false;
+    this.jamRight = false;
+
+    this.monitorOpen = false;
+    this.currentCam = 'CAM 1A';
+    this.camDisrupted = false;
+
+    // Sistema de vigilia (sueno) y chocolate enrolado con humo
+    this.awake = 100.0;
+    this.chocoStock = 12;
+    this.smokeAnim = 0;
+    this.fellAsleep = false;
+
+    // Susto en ventana al alumbrar por primera vez
+    this.bonnieWindowScared = false;
+    this.chicaWindowScared = false;
+
+    // Paneo horizontal de oficina
+    this.panOffset = 0; // -240..240
+    this.mouseNormX = 0.5;
+    this.mouseNormY = 0.5;
+    this.mouseInside = false;
+    this.keysDown = {};
+    this.deferredInstallPrompt = null;
+    this.touchState = { active: false, startX: 0, startY: 0, lastX: 0, moved: 0 };
+
+    // Timers de transicion de estado
+    this.introTimer = 0;
+    this.jumpscareTimer = 0;
+    this.jumpscareBy = 'freddy';
+    this.winTimer = 0;
+
+    // Apagon (POWER_OUTAGE)
+    this.outagePhase = 0; // 0: pasos/oscuridad, 1: caja musica + ojos, 2: silencio final
+    this.outageTimer = 0;
+
+    this.lastFrameTime = performance.now();
+    this.totalTime = 0;
+
+    this._cacheDOM();
+    this._bindEvents();
+    this._applyNightPreset(1);
+    this._syncMenuUI();
+    this._setState(STATES.MENU);
+
+    var self = this;
+    function tick(now) {
+      var dt = Math.min(0.1, (now - self.lastFrameTime) / 1000);
+      self.lastFrameTime = now;
+      self.totalTime += dt;
+      self._update(dt);
+      self._render();
+      window.requestAnimationFrame(tick);
+    }
+    window.requestAnimationFrame(tick);
+  }
+
+  GameEngine.prototype._loadUnlockedNight = function () {
+    try {
+      var raw = window.localStorage.getItem(STORAGE_KEY);
+      var parsed = parseInt(raw, 10);
+      if (!isNaN(parsed) && parsed >= 1 && parsed <= 5) return parsed;
+    } catch (e) {}
+    return 1;
+  };
+
+  GameEngine.prototype._saveUnlockedNight = function (n) {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, String(n));
+    } catch (e) {}
+  };
+
+  GameEngine.prototype._cacheDOM = function () {
+    this.dom = {
+      screenMenu: document.getElementById('screen-menu'),
+      screenModels: document.getElementById('screen-models'),
+      screenIntro: document.getElementById('screen-intro'),
+      hudPlaying: document.getElementById('hud-playing'),
+      cctvOverlay: document.getElementById('cctv-overlay'),
+      screenWin: document.getElementById('screen-win'),
+      screenGameover: document.getElementById('screen-gameover'),
+
+      unlockedInfo: document.getElementById('unlocked-info'),
+      btnStart: document.getElementById('btn-start-game'),
+      btnShowModels: document.getElementById('btn-show-models'),
+      btnCloseModels: document.getElementById('btn-close-models'),
+      btnGalleryLighting: document.getElementById('btn-gallery-lighting'),
+      btnInstallApp: document.getElementById('btn-install-app'),
+      btnMenuMute: document.getElementById('btn-menu-mute'),
+      selectTimescale: document.getElementById('select-timescale'),
+      chkRadar: document.getElementById('chk-radar'),
+
+      sliderBonnie: document.getElementById('ai-bonnie'),
+      sliderChica: document.getElementById('ai-chica'),
+      sliderFoxy: document.getElementById('ai-foxy'),
+      sliderFreddy: document.getElementById('ai-freddy'),
+      sliderGolden: document.getElementById('ai-golden'),
+      valBonnie: document.getElementById('val-bonnie'),
+      valChica: document.getElementById('val-chica'),
+      valFoxy: document.getElementById('val-foxy'),
+      valFreddy: document.getElementById('val-freddy'),
+      valGolden: document.getElementById('val-golden'),
+
+      introTime: document.getElementById('intro-time'),
+      introNight: document.getElementById('intro-night'),
+
+      btnHudMute: document.getElementById('btn-hud-mute'),
+      btnHudFullscreen: document.getElementById('btn-hud-fullscreen'),
+      btnHudMenu: document.getElementById('btn-hud-menu'),
+      mobileControls: document.getElementById('mobile-controls'),
+      btnMobLeftDoor: document.getElementById('btn-mob-left-door'),
+      btnMobLeftLight: document.getElementById('btn-mob-left-light'),
+      btnMobRightDoor: document.getElementById('btn-mob-right-door'),
+      btnMobRightLight: document.getElementById('btn-mob-right-light'),
+      portraitWarning: document.getElementById('portrait-warning'),
+      btnDismissPortrait: document.getElementById('btn-dismiss-portrait'),
+      hudClock: document.getElementById('hud-clock'),
+      hudNight: document.getElementById('hud-night'),
+      hudDate: document.getElementById('hud-date'),
+      hudPower: document.getElementById('hud-power'),
+      usageBars: document.getElementById('usage-bars'),
+      awakeFill: document.getElementById('awake-fill'),
+      hudAwake: document.getElementById('hud-awake'),
+      hudChoco: document.getElementById('hud-choco'),
+      btnUseChoco: document.getElementById('btn-use-choco'),
+      btnMonitorToggle: document.getElementById('btn-monitor-toggle'),
+
+      cctvCamTitle: document.getElementById('cctv-cam-title'),
+      cctvCamSubtitle: document.getElementById('cctv-cam-subtitle'),
+
+      winClock: document.getElementById('win-clock'),
+      winSubtitle: document.getElementById('win-subtitle'),
+      btnNextNight: document.getElementById('btn-next-night'),
+      btnWinMenu: document.getElementById('btn-win-menu'),
+
+      gameoverReason: document.getElementById('gameover-reason'),
+      gameoverTime: document.getElementById('gameover-time'),
+      btnRetryNight: document.getElementById('btn-retry-night'),
+      btnGameoverMenu: document.getElementById('btn-gameover-menu')
+    };
+
+    this.nightButtons = Array.prototype.slice.call(document.querySelectorAll('.night-btn'));
+    this.presetButtons = Array.prototype.slice.call(document.querySelectorAll('.btn-mini'));
+    this.camButtons = Array.prototype.slice.call(document.querySelectorAll('.cam-node'));
+    this.modelCanvases = Array.prototype.slice.call(document.querySelectorAll('.model-canvas'));
+    this.radarNodes = {};
+    var radarSpans = document.querySelectorAll('.radar-dots');
+    for (var i = 0; i < radarSpans.length; i++) {
+      var camId = radarSpans[i].getAttribute('data-radar');
+      this.radarNodes[camId] = radarSpans[i];
+    }
+  };
+
+  GameEngine.prototype._bindEvents = function () {
+    var self = this;
+
+    // Seleccion de noche
+    for (var i = 0; i < this.nightButtons.length; i++) {
+      this.nightButtons[i].addEventListener('click', function () {
+        var val = this.getAttribute('data-night');
+        if (val === 'custom') {
+          self.isCustomNight = true;
+          self.selectedNight = 5;
+        } else {
+          self.isCustomNight = false;
+          self.selectedNight = parseInt(val, 10);
+          self._applyNightPreset(self.selectedNight);
+        }
+        self._syncMenuUI();
+      });
+    }
+
+    // Sliders de IA
+    var sliderPairs = [
+      ['bonnie', this.dom.sliderBonnie],
+      ['chica', this.dom.sliderChica],
+      ['foxy', this.dom.sliderFoxy],
+      ['freddy', this.dom.sliderFreddy],
+      ['golden_freddy', this.dom.sliderGolden]
+    ];
+    for (var s = 0; s < sliderPairs.length; s++) {
+      (function (id, el) {
+        el.addEventListener('input', function () {
+          self.customLevels[id] = parseInt(el.value, 10) || 0;
+          self.isCustomNight = true;
+          self._syncMenuUI();
+        });
+      })(sliderPairs[s][0], sliderPairs[s][1]);
+    }
+
+    // Presets rapidos de dificultad
+    for (var p = 0; p < this.presetButtons.length; p++) {
+      this.presetButtons[p].addEventListener('click', function () {
+        var parts = this.getAttribute('data-preset').split(',');
+        self.customLevels.bonnie = parseInt(parts[0], 10) || 0;
+        self.customLevels.chica = parseInt(parts[1], 10) || 0;
+        self.customLevels.foxy = parseInt(parts[2], 10) || 0;
+        self.customLevels.freddy = parseInt(parts[3], 10) || 0;
+        self.customLevels.golden_freddy = parseInt(parts[4], 10) || 0;
+        self.isCustomNight = true;
+        self._syncMenuUI();
+      });
+    }
+
+    this.dom.selectTimescale.addEventListener('change', function () {
+      self.timeScale = parseInt(this.value, 10) || 1;
+    });
+
+    this.dom.chkRadar.addEventListener('change', function () {
+      self.radarEnabled = !!this.checked;
+    });
+
+    this.dom.btnStart.addEventListener('click', function () {
+      self.audio.init();
+      self._startNight();
+    });
+
+    this.dom.btnShowModels.addEventListener('click', function () {
+      self._setGalleryOpen(true);
+    });
+
+    this.dom.btnCloseModels.addEventListener('click', function () {
+      self._setGalleryOpen(false);
+    });
+
+    this.dom.btnGalleryLighting.addEventListener('click', function () {
+      self.galleryDarkMode = !self.galleryDarkMode;
+      self.dom.btnGalleryLighting.textContent = self.galleryDarkMode
+        ? 'Iluminación: MODO OSCURO'
+        : 'Iluminación: NORMAL';
+      self._renderModelsGallery();
+    });
+
+    this.dom.btnMenuMute.addEventListener('click', function () {
+      self.audio.init();
+      self.audio.toggleMute();
+      self._updateMuteButtons();
+    });
+
+    this.dom.btnHudMute.addEventListener('click', function () {
+      self.audio.init();
+      self.audio.toggleMute();
+      self._updateMuteButtons();
+    });
+
+    this.dom.btnHudMenu.addEventListener('click', function () {
+      self.audio.stopAllLoops();
+      self._setState(STATES.MENU);
+    });
+
+    this.dom.btnHudFullscreen.addEventListener('click', function () {
+      self._toggleFullscreen();
+    });
+
+    this.dom.btnInstallApp.addEventListener('click', function () {
+      if (!self.deferredInstallPrompt) return;
+      self.deferredInstallPrompt.prompt();
+      self.deferredInstallPrompt.userChoice.catch(function () {}).then(function () {
+        self.deferredInstallPrompt = null;
+        self.dom.btnInstallApp.classList.add('hidden');
+      });
+    });
+
+    this.dom.btnDismissPortrait.addEventListener('click', function () {
+      self.dom.portraitWarning.classList.add('dismissed');
+    });
+
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      self.deferredInstallPrompt = e;
+      self.dom.btnInstallApp.classList.remove('hidden');
+    });
+
+    window.addEventListener('appinstalled', function () {
+      self.deferredInstallPrompt = null;
+      self.dom.btnInstallApp.classList.add('hidden');
+    });
+
+    // Controles tactiles rapidos en movil
+    this.dom.btnMobLeftDoor.addEventListener('click', function () {
+      self.audio.init();
+      if (self.state === STATES.PLAYING && !self.monitorOpen) self._toggleDoor('left');
+    });
+    this.dom.btnMobLeftLight.addEventListener('click', function () {
+      self.audio.init();
+      if (self.state === STATES.PLAYING && !self.monitorOpen) self._toggleLight('left');
+    });
+    this.dom.btnMobRightDoor.addEventListener('click', function () {
+      self.audio.init();
+      if (self.state === STATES.PLAYING && !self.monitorOpen) self._toggleDoor('right');
+    });
+    this.dom.btnMobRightLight.addEventListener('click', function () {
+      self.audio.init();
+      if (self.state === STATES.PLAYING && !self.monitorOpen) self._toggleLight('right');
+    });
+
+    this.dom.btnMonitorToggle.addEventListener('click', function () {
+      if (self.state === STATES.PLAYING) {
+        self._toggleMonitor();
+      }
+    });
+
+    this.dom.btnUseChoco.addEventListener('click', function () {
+      self.audio.init();
+      self._useRolledChoco();
+    });
+
+    // Botones del minimapa CCTV
+    for (var c = 0; c < this.camButtons.length; c++) {
+      this.camButtons[c].addEventListener('click', function () {
+        if (self.state === STATES.PLAYING && self.monitorOpen) {
+          var camId = this.getAttribute('data-cam');
+          self._selectCamera(camId);
+        }
+      });
+    }
+
+    // Botones de fin de noche / Game Over
+    this.dom.btnNextNight.addEventListener('click', function () {
+      self.audio.init();
+      if (!self.isCustomNight && self.selectedNight < 5) {
+        self.selectedNight += 1;
+        self._applyNightPreset(self.selectedNight);
+      }
+      self._startNight();
+    });
+
+    this.dom.btnWinMenu.addEventListener('click', function () {
+      self.audio.stopAllLoops();
+      self._syncMenuUI();
+      self._setState(STATES.MENU);
+    });
+
+    this.dom.btnRetryNight.addEventListener('click', function () {
+      self.audio.init();
+      self._startNight();
+    });
+
+    this.dom.btnGameoverMenu.addEventListener('click', function () {
+      self.audio.stopAllLoops();
+      self._syncMenuUI();
+      self._setState(STATES.MENU);
+    });
+
+    // Eventos del raton sobre el canvas (paneo + botones fisicos en oficina)
+    this.canvas.addEventListener('mousemove', function (e) {
+      var rect = self.canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      self.mouseNormX = (e.clientX - rect.left) / rect.width;
+      self.mouseNormY = (e.clientY - rect.top) / rect.height;
+      self.mouseInside = true;
+      self._updateCanvasCursor();
+    });
+
+    this.canvas.addEventListener('mouseleave', function () {
+      self.mouseInside = false;
+      self.canvas.style.cursor = 'default';
+    });
+
+    this.canvas.addEventListener('mousedown', function (e) {
+      if (e.button !== 0) return;
+      self._handleOfficeTap(e.clientX, e.clientY);
+    });
+
+    // Soporte tactil: deslizar horizontalmente para mirar + toque para interactuar en oficina
+    this.canvas.addEventListener(
+      'touchstart',
+      function (e) {
+        self.audio.init();
+        if (self.state !== STATES.PLAYING || self.monitorOpen) return;
+        if (e.touches.length > 0) {
+          var t = e.touches[0];
+          self.touchState.active = true;
+          self.touchState.startX = t.clientX;
+          self.touchState.startY = t.clientY;
+          self.touchState.lastX = t.clientX;
+          self.touchState.moved = 0;
+        }
+        e.preventDefault();
+      },
+      { passive: false }
+    );
+
+    this.canvas.addEventListener(
+      'touchmove',
+      function (e) {
+        if (!self.touchState.active || self.state !== STATES.PLAYING || self.monitorOpen) return;
+        if (e.touches.length > 0) {
+          var t = e.touches[0];
+          var dx = t.clientX - self.touchState.lastX;
+          var dy = t.clientY - self.touchState.startY;
+          self.touchState.lastX = t.clientX;
+          self.touchState.moved = Math.max(
+            self.touchState.moved,
+            Math.hypot(t.clientX - self.touchState.startX, dy)
+          );
+          var panMax = self.renderer.getPanMax();
+          self.panOffset = Math.max(-panMax, Math.min(panMax, self.panOffset - dx * 1.45));
+        }
+        e.preventDefault();
+      },
+      { passive: false }
+    );
+
+    this.canvas.addEventListener(
+      'touchend',
+      function (e) {
+        if (!self.touchState.active) return;
+        self.touchState.active = false;
+        if (self.touchState.moved < 14 && e.changedTouches && e.changedTouches.length > 0) {
+          var t = e.changedTouches[0];
+          self._handleOfficeTap(t.clientX, t.clientY);
+        }
+        e.preventDefault();
+      },
+      { passive: false }
+    );
+
+    // Atajos de teclado
+    window.addEventListener('keydown', function (e) {
+      self.keysDown[e.code] = true;
+      if (self.state !== STATES.PLAYING) return;
+
+      if (e.code === 'Space') {
+        e.preventDefault();
+        self._toggleMonitor();
+      } else if (e.code === 'KeyQ' && !self.monitorOpen) {
+        self._toggleDoor('left');
+      } else if (e.code === 'KeyA' && !self.monitorOpen) {
+        self._toggleLight('left');
+      } else if (e.code === 'KeyE' && !self.monitorOpen) {
+        self._toggleDoor('right');
+      } else if (e.code === 'KeyD' && !self.monitorOpen) {
+        self._toggleLight('right');
+      } else if (e.code === 'KeyF' && !self.monitorOpen) {
+        self._useRolledChoco();
+      } else if (e.code === 'KeyM') {
+        self.audio.toggleMute();
+        self._updateMuteButtons();
+      }
+    });
+
+    window.addEventListener('keyup', function (e) {
+      self.keysDown[e.code] = false;
+    });
+  };
+
+  GameEngine.prototype._handleOfficeTap = function (clientX, clientY) {
+    this.audio.init();
+    if (this.state !== STATES.PLAYING || this.monitorOpen) return;
+
+    var pt = this._clientToLogical(clientX, clientY);
+    var boxes = this.renderer.getOfficeHitboxes(this.panOffset);
+
+    if (this._pointInBox(pt, boxes.leftDoorBtn)) {
+      this._toggleDoor('left');
+    } else if (this._pointInBox(pt, boxes.leftLightBtn)) {
+      this._toggleLight('left');
+    } else if (this._pointInBox(pt, boxes.rightDoorBtn)) {
+      this._toggleDoor('right');
+    } else if (this._pointInBox(pt, boxes.rightLightBtn)) {
+      this._toggleLight('right');
+    } else if (this._pointInBox(pt, boxes.freddyNose)) {
+      this.audio.playNoseHonk();
+    } else if (this._pointInBox(pt, boxes.chocoBox)) {
+      this._useRolledChoco();
+    }
+  };
+
+  GameEngine.prototype._toggleFullscreen = function () {
+    var el = document.getElementById('game-container') || document.documentElement;
+    if (!document.fullscreenElement && el.requestFullscreen) {
+      el.requestFullscreen().then(function () {
+        if (window.screen && window.screen.orientation && window.screen.orientation.lock) {
+          window.screen.orientation.lock('landscape').catch(function () {});
+        }
+      }).catch(function () {});
+    } else if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(function () {});
+    }
+  };
+
+  GameEngine.prototype._clientToLogical = function (clientX, clientY) {
+    var rect = this.canvas.getBoundingClientRect();
+    return {
+      x: ((clientX - rect.left) / rect.width) * this.renderer.width,
+      y: ((clientY - rect.top) / rect.height) * this.renderer.height
+    };
+  };
+
+  GameEngine.prototype._pointInBox = function (pt, box) {
+    return pt.x >= box.x && pt.x <= box.x + box.w && pt.y >= box.y && pt.y <= box.y + box.h;
+  };
+
+  GameEngine.prototype._updateCanvasCursor = function () {
+    if (this.state !== STATES.PLAYING || this.monitorOpen) {
+      this.canvas.style.cursor = 'default';
+      return;
+    }
+    var pt = {
+      x: this.mouseNormX * this.renderer.width,
+      y: this.mouseNormY * this.renderer.height
+    };
+    var boxes = this.renderer.getOfficeHitboxes(this.panOffset);
+    var hover =
+      this._pointInBox(pt, boxes.leftDoorBtn) ||
+      this._pointInBox(pt, boxes.leftLightBtn) ||
+      this._pointInBox(pt, boxes.rightDoorBtn) ||
+      this._pointInBox(pt, boxes.rightLightBtn) ||
+      this._pointInBox(pt, boxes.freddyNose) ||
+      this._pointInBox(pt, boxes.chocoBox);
+    this.canvas.style.cursor = hover ? 'pointer' : 'default';
+  };
+
+  GameEngine.prototype._applyNightPreset = function (nightNum) {
+    var preset = window.FNAF.NIGHT_PRESETS[nightNum] || window.FNAF.NIGHT_PRESETS[1];
+    this.customLevels.bonnie = preset.bonnie;
+    this.customLevels.chica = preset.chica;
+    this.customLevels.foxy = preset.foxy;
+    this.customLevels.freddy = preset.freddy;
+    this.customLevels.golden_freddy = preset.golden_freddy || 0;
+  };
+
+  GameEngine.prototype._syncMenuUI = function () {
+    for (var i = 0; i < this.nightButtons.length; i++) {
+      var attr = this.nightButtons[i].getAttribute('data-night');
+      var active = this.isCustomNight ? attr === 'custom' : attr === String(this.selectedNight);
+      this.nightButtons[i].classList.toggle('active', active);
+    }
+
+    this.dom.sliderBonnie.value = this.customLevels.bonnie;
+    this.dom.sliderChica.value = this.customLevels.chica;
+    this.dom.sliderFoxy.value = this.customLevels.foxy;
+    this.dom.sliderFreddy.value = this.customLevels.freddy;
+    this.dom.sliderGolden.value = this.customLevels.golden_freddy;
+
+    this.dom.valBonnie.textContent = String(this.customLevels.bonnie);
+    this.dom.valChica.textContent = String(this.customLevels.chica);
+    this.dom.valFoxy.textContent = String(this.customLevels.foxy);
+    this.dom.valFreddy.textContent = String(this.customLevels.freddy);
+    this.dom.valGolden.textContent = String(this.customLevels.golden_freddy);
+
+    this.dom.unlockedInfo.textContent = 'Progreso desbloqueado: Noche ' + this.unlockedNight + ' / 5';
+    this._updateMuteButtons();
+  };
+
+  GameEngine.prototype._setGalleryOpen = function (open) {
+    this.galleryOpen = !!open;
+    this.dom.screenModels.classList.toggle('hidden', !this.galleryOpen);
+    this.dom.screenMenu.classList.toggle('hidden', this.galleryOpen || this.state !== STATES.MENU);
+    if (this.galleryOpen) {
+      this._renderModelsGallery();
+    }
+  };
+
+  GameEngine.prototype._renderModelsGallery = function () {
+    for (var i = 0; i < this.modelCanvases.length; i++) {
+      var c = this.modelCanvases[i];
+      var modelId = c.getAttribute('data-model');
+      this.renderer.renderModelPreview(c, modelId, {
+        dark: this.galleryDarkMode,
+        time: this.totalTime
+      });
+    }
+  };
+
+  GameEngine.prototype._updateMuteButtons = function () {
+    var muted = this.audio.isMuted();
+    this.dom.btnMenuMute.textContent = muted ? 'Sonido: SILENCIADO' : 'Sonido: ACTIVADO';
+    this.dom.btnHudMute.textContent = muted ? '🔇 Silencio' : '🔊 Audio';
+  };
+
+  GameEngine.prototype._setState = function (newState) {
+    this.state = newState;
+    if (newState !== STATES.MENU) {
+      this.galleryOpen = false;
+      this.dom.screenModels.classList.add('hidden');
+    }
+
+    this.dom.screenMenu.classList.toggle('hidden', newState !== STATES.MENU || this.galleryOpen);
+    this.dom.screenIntro.classList.toggle('hidden', newState !== STATES.NIGHT_INTRO);
+    this.dom.hudPlaying.classList.toggle(
+      'hidden',
+      newState !== STATES.PLAYING && newState !== STATES.POWER_OUTAGE
+    );
+    this.dom.screenWin.classList.toggle('hidden', newState !== STATES.NIGHT_WIN);
+    this.dom.screenGameover.classList.toggle('hidden', newState !== STATES.GAME_OVER);
+
+    if (newState === STATES.POWER_OUTAGE) {
+      this.dom.cctvOverlay.classList.add('hidden');
+      this.dom.btnMonitorToggle.classList.add('hidden');
+    } else if (newState === STATES.PLAYING) {
+      this.dom.btnMonitorToggle.classList.remove('hidden');
+    }
+
+    this._updateCanvasCursor();
+  };
+
+  GameEngine.prototype._startNight = function () {
+    this.audio.stopAllLoops();
+
+    this.nightElapsed = 0;
+    this.currentHour = 0;
+    this.power = 100.0;
+    this.usageBars = 1;
+
+    this.leftDoorClosed = false;
+    this.rightDoorClosed = false;
+    this.leftDoorAnim = 0;
+    this.rightDoorAnim = 0;
+    this.leftLightOn = false;
+    this.rightLightOn = false;
+    this.jamLeft = false;
+    this.jamRight = false;
+
+    this.monitorOpen = false;
+    this.currentCam = 'CAM 1A';
+    this.camDisrupted = false;
+    this.bonnieWindowScared = false;
+    this.chicaWindowScared = false;
+    this.panOffset = 0;
+
+    this.awake = 100.0;
+    this.chocoStock = 12;
+    this.smokeAnim = 0;
+    this.fellAsleep = false;
+    this.renderer.smokeParticles = [];
+
+    this.ai.reset(this.customLevels, this.isCustomNight);
+
+    this.dom.introTime.textContent = '12:00 AM';
+    this.dom.introNight.textContent = this.isCustomNight
+      ? 'NOCHE PERSONALIZADA'
+      : 'NOCHE ' + this.selectedNight;
+
+    this.introTimer = 2.0;
+    this._setState(STATES.NIGHT_INTRO);
+  };
+
+  GameEngine.prototype._beginPlaying = function () {
+    this.audio.startAmbient();
+    this._selectCamera('CAM 1A', true);
+    this._updateHUD();
+    this._setState(STATES.PLAYING);
+  };
+
+  GameEngine.prototype._useRolledChoco = function () {
+    if (this.state !== STATES.PLAYING || this.monitorOpen) return;
+    if (this.smokeAnim > 0.35) return;
+
+    if (this.chocoStock <= 0) {
+      this.audio.playButtonError();
+      return;
+    }
+
+    this.chocoStock -= 1;
+    this.smokeAnim = 1.8;
+    this.awake = Math.min(100, this.awake + 42);
+    this.audio.playSmokePuff();
+    this.renderer.spawnSmokeBurst(26);
+    this._updateHUD();
+  };
+
+  GameEngine.prototype._toggleDoor = function (side) {
+    if (side === 'left') {
+      if (this.jamLeft) {
+        this.audio.playButtonError();
+        return;
+      }
+      this.leftDoorClosed = !this.leftDoorClosed;
+      this.audio.playDoorSlam(this.leftDoorClosed);
+    } else {
+      if (this.jamRight) {
+        this.audio.playButtonError();
+        return;
+      }
+      this.rightDoorClosed = !this.rightDoorClosed;
+      this.audio.playDoorSlam(this.rightDoorClosed);
+    }
+    this._recomputeUsage();
+  };
+
+  GameEngine.prototype._toggleLight = function (side) {
+    if (side === 'left') {
+      if (this.jamLeft) {
+        this.audio.playButtonError();
+        return;
+      }
+      this.leftLightOn = !this.leftLightOn;
+      if (this.leftLightOn) {
+        this.rightLightOn = false;
+        if (this.ai.bonnie.location === 'LEFT_DOOR' && !this.bonnieWindowScared) {
+          this.bonnieWindowScared = true;
+          this.audio.playWindowScare();
+        }
+      }
+    } else {
+      if (this.jamRight) {
+        this.audio.playButtonError();
+        return;
+      }
+      this.rightLightOn = !this.rightLightOn;
+      if (this.rightLightOn) {
+        this.leftLightOn = false;
+        if (this.ai.chica.location === 'RIGHT_DOOR' && !this.chicaWindowScared) {
+          this.chicaWindowScared = true;
+          this.audio.playWindowScare();
+        }
+      }
+    }
+    this.audio.playLightSwitch();
+    this.audio.setLightHum(this.leftLightOn || this.rightLightOn);
+    this._recomputeUsage();
+  };
+
+  GameEngine.prototype._toggleMonitor = function () {
+    this.monitorOpen = !this.monitorOpen;
+    this.audio.playMonitorToggle(this.monitorOpen);
+
+    if (this.monitorOpen) {
+      // Apaga las luces de pasillo al levantar el monitor (como en FNAF 1)
+      this.leftLightOn = false;
+      this.rightLightOn = false;
+      this.audio.setLightHum(false);
+      this.audio.setCameraStatic(true);
+      this.audio.setAmbientDuck(true);
+
+      this.dom.cctvOverlay.classList.remove('hidden');
+      this.dom.btnMonitorToggle.textContent = '▼ CERRAR MONITOR [ESPACIO]';
+      this.ai.onMonitorOpened(this._buildGameStateSnapshot());
+      this.ai.onCameraViewed(this.currentCam, this._buildGameStateSnapshot());
+    } else {
+      this.audio.setCameraStatic(false);
+      this.audio.setAmbientDuck(false);
+      this.dom.cctvOverlay.classList.add('hidden');
+      this.dom.btnMonitorToggle.textContent = '▲ ABRIR MONITOR [ESPACIO]';
+
+      var closeRes = this.ai.onMonitorClosed(this._buildGameStateSnapshot());
+      if (closeRes && closeRes.jumpscare) {
+        this._triggerJumpscare(closeRes.jumpscare);
+        return;
+      }
+    }
+
+    this._recomputeUsage();
+    this._updateCanvasCursor();
+  };
+
+  GameEngine.prototype._selectCamera = function (camId, silent) {
+    this.currentCam = camId;
+    if (!silent) {
+      this.audio.playCamSwitchBlip();
+    }
+
+    var camMeta = null;
+    for (var i = 0; i < window.FNAF.CAMERAS.length; i++) {
+      if (window.FNAF.CAMERAS[i].id === camId) {
+        camMeta = window.FNAF.CAMERAS[i];
+        break;
+      }
+    }
+
+    this.dom.cctvCamTitle.textContent = camMeta ? camMeta.id + ' — ' + camMeta.name : camId;
+    this.dom.cctvCamSubtitle.textContent = camMeta ? camMeta.desc.toUpperCase() : 'TRANSMISIÓN EN VIVO';
+
+    for (var b = 0; b < this.camButtons.length; b++) {
+      var isAct = this.camButtons[b].getAttribute('data-cam') === camId;
+      this.camButtons[b].classList.toggle('active', isAct);
+    }
+
+    if (!silent && this.monitorOpen) {
+      this.ai.onCameraViewed(camId, this._buildGameStateSnapshot());
+    }
+  };
+
+  GameEngine.prototype._recomputeUsage = function () {
+    var bars = 1;
+    if (this.leftDoorClosed) bars++;
+    if (this.rightDoorClosed) bars++;
+    if (this.leftLightOn) bars++;
+    if (this.rightLightOn) bars++;
+    if (this.monitorOpen) bars++;
+    this.usageBars = bars;
+  };
+
+  GameEngine.prototype._buildGameStateSnapshot = function () {
+    return {
+      leftDoorClosed: this.leftDoorClosed,
+      rightDoorClosed: this.rightDoorClosed,
+      leftLightOn: this.leftLightOn,
+      rightLightOn: this.rightLightOn,
+      monitorOpen: this.monitorOpen,
+      currentCam: this.currentCam
+    };
+  };
+
+  GameEngine.prototype._triggerPowerOutage = function () {
+    this.audio.stopAllLoops();
+    this.audio.playPowerDown();
+
+    this.power = 0;
+    this.leftDoorClosed = false;
+    this.rightDoorClosed = false;
+    this.leftLightOn = false;
+    this.rightLightOn = false;
+    this.monitorOpen = false;
+    this.usageBars = 0;
+
+    this.outagePhase = 0;
+    this.outageTimer = 3.2 + Math.random() * 2.5;
+    this._setState(STATES.POWER_OUTAGE);
+    this._updateHUD();
+  };
+
+  GameEngine.prototype._triggerJumpscare = function (animatronicId) {
+    this.audio.stopAllLoops();
+    this.monitorOpen = false;
+    this.leftLightOn = false;
+    this.rightLightOn = false;
+    this.jumpscareBy = animatronicId || 'freddy';
+    this.jumpscareTimer = 1.65;
+
+    this.audio.playJumpscare(this.jumpscareBy);
+    this._setState(STATES.JUMPSCARE);
+  };
+
+  GameEngine.prototype._triggerNightWin = function () {
+    this.audio.stopAllLoops();
+    this.audio.playSixAMChime();
+
+    if (!this.isCustomNight && this.selectedNight >= this.unlockedNight && this.unlockedNight < 5) {
+      this.unlockedNight = this.selectedNight + 1;
+      this._saveUnlockedNight(this.unlockedNight);
+    }
+
+    this.winTimer = 0;
+    this.dom.winClock.textContent = '5:59 AM';
+    this.dom.winSubtitle.textContent = this.isCustomNight
+      ? '¡CHOCOLATE A SALVO — PERSONALIZADA!'
+      : '¡SALVASTE EL CHOCOLATE — NOCHE ' + this.selectedNight + '!';
+
+    this.dom.btnNextNight.classList.toggle('hidden', this.isCustomNight || this.selectedNight >= 5);
+    this._setState(STATES.NIGHT_WIN);
+  };
+
+  GameEngine.prototype._triggerGameOver = function () {
+    this.audio.stopAllLoops();
+    var names = {
+      bonnie: 'Andonicat',
+      chica: 'Joel',
+      foxy: 'Navajitas',
+      freddy: 'Rat',
+      golden_freddy: 'Axular'
+    };
+    var attacker = names[this.jumpscareBy] || 'un animatrónico';
+    var hourText = this.currentHour === 0 ? '12:00 AM' : this.currentHour + ':00 AM';
+
+    this.dom.gameoverReason.textContent = this.fellAsleep
+      ? '¡Te quedaste dormido y ' + attacker + ' se llevó el chocolate!'
+      : '¡' + attacker + ' se llevó tu chocolate!';
+    this.dom.gameoverTime.textContent = 'Hora alcanzada: ' + hourText;
+    this._setState(STATES.GAME_OVER);
+  };
+
+  GameEngine.prototype._update = function (dt) {
+    this.renderer.updateSmoke(dt);
+
+    if (this.smokeAnim > 0) {
+      this.smokeAnim = Math.max(0, this.smokeAnim - dt);
+      if (this.smokeAnim > 0.45 && Math.random() < 0.7) {
+        this.renderer.spawnSmokeBurst(1);
+      }
+    }
+
+    if (this.state === STATES.NIGHT_INTRO) {
+      this.introTimer -= dt;
+      if (this.introTimer <= 0) {
+        this._beginPlaying();
+      }
+      return;
+    }
+
+    if (this.state === STATES.JUMPSCARE) {
+      this.jumpscareTimer -= dt;
+      if (this.jumpscareTimer <= 0) {
+        this._triggerGameOver();
+      }
+      return;
+    }
+
+    if (this.state === STATES.NIGHT_WIN) {
+      this.winTimer += dt;
+      if (this.winTimer >= 1.1) {
+        this.dom.winClock.textContent = '6:00 AM';
+      }
+      return;
+    }
+
+    if (this.state !== STATES.PLAYING && this.state !== STATES.POWER_OUTAGE) {
+      return;
+    }
+
+    // 1. AVANCE DEL RELOJ (60s reales por hora en modo estandar, escalado si modo pruebas)
+    var scaledDt = dt * this.timeScale;
+    this.nightElapsed += scaledDt;
+    var newHour = Math.floor(this.nightElapsed / HOUR_DURATION_SEC);
+    if (newHour > this.currentHour) {
+      this.currentHour = newHour;
+      if (this.currentHour >= 6) {
+        this._triggerNightWin();
+        return;
+      }
+      this.ai.applyHourRamp(this.currentHour);
+    }
+
+    // Animacion suave de puertas metalicas
+    var targetLeft = this.leftDoorClosed ? 1 : 0;
+    var targetRight = this.rightDoorClosed ? 1 : 0;
+    this.leftDoorAnim += (targetLeft - this.leftDoorAnim) * Math.min(1, dt * 16);
+    this.rightDoorAnim += (targetRight - this.rightDoorAnim) * Math.min(1, dt * 16);
+
+    // 2. LOGICA DE APAGON (POWER_OUTAGE)
+    if (this.state === STATES.POWER_OUTAGE) {
+      this.outageTimer -= dt;
+      if (this.outagePhase === 0 && this.outageTimer <= 0) {
+        this.outagePhase = 1;
+        this.outageTimer = 8.0 + Math.random() * 7.0;
+        this.audio.startMusicBox();
+      } else if (this.outagePhase === 1 && this.outageTimer <= 0) {
+        this.outagePhase = 2;
+        this.outageTimer = 2.0 + Math.random() * 3.5;
+        this.audio.stopMusicBox();
+      } else if (this.outagePhase === 2 && this.outageTimer <= 0) {
+        this._triggerJumpscare('freddy');
+      }
+      this._updateHUD();
+      return;
+    }
+
+    // 3. PANEO HORIZONTAL EN OFICINA (bordes del raton o flechas)
+    if (!this.monitorOpen) {
+      var panMax = this.renderer.getPanMax();
+      var panSpeed = 0;
+
+      if (this.keysDown.ArrowLeft) panSpeed -= 480;
+      if (this.keysDown.ArrowRight) panSpeed += 480;
+
+      if (this.mouseInside) {
+        if (this.mouseNormX < 0.28) {
+          var strengthL = (0.28 - this.mouseNormX) / 0.28;
+          panSpeed -= strengthL * 540;
+        } else if (this.mouseNormX > 0.72) {
+          var strengthR = (this.mouseNormX - 0.72) / 0.28;
+          panSpeed += strengthR * 540;
+        }
+      }
+
+      if (panSpeed !== 0) {
+        this.panOffset = Math.max(-panMax, Math.min(panMax, this.panOffset + panSpeed * dt));
+        this._updateCanvasCursor();
+      }
+    }
+
+    // 4. DRENAJE DE BATERIA
+    this._recomputeUsage();
+    var nightDrainExtra = Math.max(0, this.selectedNight - 1) * 0.015;
+    var drainPerSec = (this.usageBars * 0.145 + nightDrainExtra) * this.timeScale;
+    this.power = Math.max(0, this.power - drainPerSec * dt);
+
+    if (this.power <= 0) {
+      this._triggerPowerOutage();
+      return;
+    }
+
+    // 4B. DRENAJE DE VIGILIA (si llega a 0% te duermes y Rat se lleva el chocolate)
+    this.awake = Math.max(0, this.awake - 1.65 * scaledDt);
+    if (this.awake <= 0) {
+      this.fellAsleep = true;
+      this._triggerJumpscare('freddy');
+      return;
+    }
+
+    // 5. ACTUALIZACION DE IA
+    var aiResult = this.ai.update(scaledDt, this._buildGameStateSnapshot());
+    this.camDisrupted = aiResult.camDisrupted;
+
+    if (aiResult.bonnieEnteredDoor) {
+      this.bonnieWindowScared = false;
+    }
+    if (aiResult.chicaEnteredDoor) {
+      this.chicaWindowScared = false;
+    }
+
+    if (aiResult.jamLeft && !this.jamLeft) {
+      this.jamLeft = true;
+      this.leftDoorClosed = false;
+      this.leftLightOn = false;
+      this.audio.setLightHum(this.rightLightOn);
+    }
+    if (aiResult.jamRight && !this.jamRight) {
+      this.jamRight = true;
+      this.rightDoorClosed = false;
+      this.rightLightOn = false;
+      this.audio.setLightHum(this.leftLightOn);
+    }
+
+    if (aiResult.powerDrainPenalty > 0) {
+      this.power = Math.max(0, this.power - aiResult.powerDrainPenalty);
+      if (this.power <= 0) {
+        this._triggerPowerOutage();
+        return;
+      }
+    }
+
+    if (aiResult.jumpscare) {
+      this._triggerJumpscare(aiResult.jumpscare);
+      return;
+    }
+
+    this._updateHUD();
+  };
+
+  GameEngine.prototype._updateHUD = function () {
+    var hourDisplay = this.currentHour === 0 ? '12 AM' : this.currentHour + ' AM';
+    this.dom.hudClock.textContent = hourDisplay;
+    this.dom.hudNight.textContent = this.isCustomNight
+      ? 'Noche Personalizada'
+      : 'Noche ' + this.selectedNight;
+    var dayNum = 12 + (this.isCustomNight ? 6 : this.selectedNight);
+    this.dom.hudDate.textContent = dayNum + ' NOV 2026';
+
+    this.dom.hudPower.textContent = Math.ceil(this.power) + '%';
+
+    if (this.dom.hudAwake && this.dom.awakeFill) {
+      var awakePct = Math.ceil(this.awake);
+      this.dom.hudAwake.textContent = awakePct + '%';
+      this.dom.awakeFill.style.width = Math.max(0, Math.min(100, this.awake)) + '%';
+      this.dom.awakeFill.className = 'awake-fill';
+      if (this.awake < 25) this.dom.awakeFill.classList.add('crit');
+      else if (this.awake < 55) this.dom.awakeFill.classList.add('warn');
+    }
+
+    if (this.dom.hudChoco) {
+      var chocoDanger = this.ai.goldenFreddy.inOffice || this.jamLeft || this.jamRight || this.chocoStock <= 2;
+      this.dom.hudChoco.innerHTML = chocoDanger
+        ? '🍫 Choco: <strong class="danger">' + this.chocoStock + '/12</strong>'
+        : '🍫 Choco: <strong>' + this.chocoStock + '/12</strong>';
+    }
+
+    if (this.dom.btnUseChoco) {
+      this.dom.btnUseChoco.disabled =
+        this.state !== STATES.PLAYING || this.monitorOpen || this.chocoStock <= 0 || this.smokeAnim > 0.35;
+    }
+
+    if (this.dom.mobileControls) {
+      var showMob = this.state === STATES.PLAYING && !this.monitorOpen;
+      this.dom.mobileControls.classList.toggle('hidden', !showMob);
+      if (showMob) {
+        this.dom.btnMobLeftDoor.className = 'mob-btn ' + (this.jamLeft ? 'jammed' : this.leftDoorClosed ? 'door-closed' : 'door-open');
+        this.dom.btnMobRightDoor.className = 'mob-btn ' + (this.jamRight ? 'jammed' : this.rightDoorClosed ? 'door-closed' : 'door-open');
+        this.dom.btnMobLeftLight.className = 'mob-btn ' + (this.jamLeft ? 'jammed' : this.leftLightOn ? 'light-on' : '');
+        this.dom.btnMobRightLight.className = 'mob-btn ' + (this.jamRight ? 'jammed' : this.rightLightOn ? 'light-on' : '');
+      }
+    }
+
+    var barEls = this.dom.usageBars.children;
+    for (var i = 0; i < barEls.length; i++) {
+      var active = i < this.usageBars;
+      barEls[i].className = 'bar';
+      if (active) {
+        barEls[i].classList.add('active');
+        if (i <= 1) barEls[i].classList.add('lvl-low');
+        else if (i <= 2) barEls[i].classList.add('lvl-mid');
+        else if (i <= 3) barEls[i].classList.add('lvl-high');
+        else barEls[i].classList.add('lvl-max');
+      }
+    }
+
+    // Radar IA opcional en minimapa (para pruebas)
+    var colorMap = {
+      bonnie: '#8e6bff',
+      chica: '#ffd447',
+      foxy: '#ff5247',
+      foxy_run: '#ff1f1f',
+      freddy: '#c47b47',
+      golden_freddy: '#ffd700'
+    };
+    var cams = window.FNAF.CAMERAS;
+    for (var c = 0; c < cams.length; c++) {
+      var id = cams[c].id;
+      var span = this.radarNodes[id];
+      if (!span) continue;
+      if (!this.radarEnabled || !this.monitorOpen) {
+        span.innerHTML = '';
+        continue;
+      }
+      var list = this.ai.getAnimatronicsAt(id);
+      if (list.length === 0) {
+        span.innerHTML = '';
+      } else {
+        var html = '';
+        for (var k = 0; k < list.length; k++) {
+          var col = colorMap[list[k]] || '#ffffff';
+          html += '<span style="color:' + col + '">●</span>';
+        }
+        span.innerHTML = html;
+      }
+    }
+  };
+
+  GameEngine.prototype._render = function () {
+    if (this.state === STATES.MENU) {
+      this.renderer.renderMenuBackground(this.totalTime);
+      if (this.galleryOpen) {
+        this._renderModelsGallery();
+      }
+      return;
+    }
+
+    if (this.state === STATES.NIGHT_INTRO) {
+      var ctx = this.canvas.getContext('2d');
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, this.renderer.width, this.renderer.height);
+      return;
+    }
+
+    if (this.state === STATES.JUMPSCARE) {
+      var progress = 1 - Math.max(0, this.jumpscareTimer) / 1.65;
+      this.renderer.renderJumpscare(this.jumpscareBy, progress, this.totalTime);
+      return;
+    }
+
+    if (this.state === STATES.NIGHT_WIN) {
+      this.renderer.renderNightWinBackground(this.totalTime);
+      return;
+    }
+
+    if (this.state === STATES.GAME_OVER) {
+      this.renderer.renderGameOverBackground();
+      return;
+    }
+
+    if (this.state === STATES.PLAYING && this.monitorOpen) {
+      this.renderer.renderCameraScene(
+        {
+          currentCam: this.currentCam,
+          camDisrupted: this.camDisrupted,
+          awake: this.awake
+        },
+        this.ai,
+        this.totalTime
+      );
+      return;
+    }
+
+    // Oficina (PLAYING sin monitor o POWER_OUTAGE)
+    this.renderer.renderOffice(
+      {
+        mode: this.state,
+        panOffset: this.panOffset,
+        leftDoorClosed: this.leftDoorClosed,
+        rightDoorClosed: this.rightDoorClosed,
+        leftDoorAnim: this.leftDoorAnim,
+        rightDoorAnim: this.rightDoorAnim,
+        leftLightOn: this.leftLightOn,
+        rightLightOn: this.rightLightOn,
+        jamLeft: this.jamLeft,
+        jamRight: this.jamRight,
+        bonnieAtDoor: this.ai.bonnie.location === 'LEFT_DOOR',
+        chicaAtDoor: this.ai.chica.location === 'RIGHT_DOOR',
+        goldenFreddyInOffice: this.ai.goldenFreddy.inOffice,
+        awake: this.awake,
+        smokeAnim: this.smokeAnim,
+        outageFreddyVisible: this.state === STATES.POWER_OUTAGE && this.outagePhase === 1,
+        outageGlow: this.audio.getMusicBoxGlow()
+      },
+      this.totalTime
+    );
+  };
+
+  window.FNAF.STATES = STATES;
+  window.FNAF.GameEngine = GameEngine;
+
+  window.addEventListener('DOMContentLoaded', function () {
+    window.FNAF.game = new GameEngine();
+
+    // Registro seguro de Service Worker para PWA (solo en HTTPS o localhost, sin errores en file://)
+    var canRegisterSW =
+      'serviceWorker' in navigator &&
+      (window.location.protocol === 'https:' ||
+        window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1');
+    if (canRegisterSW) {
+      navigator.serviceWorker.register('./sw.js').catch(function () {});
+    }
+  });
+})();

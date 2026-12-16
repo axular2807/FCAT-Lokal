@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0a0914">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Lokal Andoni">
+  <title>5 Noches en Lokal Andoni</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css?v=10">
+</head>
+<body>
+  <div id="game-wrapper">
+    <div id="game-container">
+      <canvas id="game-canvas" width="1280" height="720"></canvas>
+
+      <!-- Capa de scanlines CRT CSS (siempre no bloqueante) -->
+      <div id="crt-scanlines" class="pointer-none"></div>
+
+      <!-- 1. PANTALLA DE MENU PRINCIPAL -->
+      <section id="screen-menu" class="overlay-screen">
+        <div class="menu-layout">
+          <div class="menu-left">
+            <p class="menu-kicker">LOKAL FAT · TURNO DE MADRUGADA</p>
+            <h1 class="menu-title">5 NOCHES EN<br><span>LOKAL ANDONI</span></h1>
+            <p class="menu-desc">Tu trabajo es custodiar la reserva de chocolate en la oficina de 12:00 AM a 6:00 AM. La cuadrilla viene a por él: administra la luz del lokal, las puertas y las cámaras.</p>
+
+            <div class="night-selector">
+              <div class="section-label">SELECCIONAR NOCHE</div>
+              <div id="night-buttons" class="night-btn-grid">
+                <button type="button" class="night-btn active" data-night="1">Noche 1</button>
+                <button type="button" class="night-btn" data-night="2">Noche 2</button>
+                <button type="button" class="night-btn" data-night="3">Noche 3</button>
+                <button type="button" class="night-btn" data-night="4">Noche 4</button>
+                <button type="button" class="night-btn" data-night="5">Noche 5</button>
+                <button type="button" class="night-btn" data-night="custom">Personalizada</button>
+              </div>
+              <div id="unlocked-info" class="unlocked-info">Progreso desbloqueado: Noche 1</div>
+            </div>
+
+            <div class="menu-actions">
+              <button id="btn-start-game" type="button" class="btn-primary">COMENZAR TURNO</button>
+              <button id="btn-show-models" type="button" class="btn-secondary">MODELOS</button>
+              <button id="btn-menu-mute" type="button" class="btn-secondary">Sonido: ACTIVADO</button>
+              <button id="btn-install-app" type="button" class="btn-secondary hidden">📲 INSTALAR APP</button>
+            </div>
+
+            <div class="controls-hint">
+              <strong>Controles:</strong> Ratón en bordes o <code>←</code>/<code>→</code> para mirar · Clic en paneles o <code>Q</code>/<code>A</code> (Izq) · <code>E</code>/<code>D</code> (Der) · <code>F</code> Calada choco · <code>Espacio</code> Monitor
+            </div>
+          </div>
+
+          <div class="menu-right">
+            <div class="config-card">
+              <div class="section-label">DIFICULTAD DE IA (0 - 20)</div>
+
+              <div class="ai-slider-row">
+                <label for="ai-bonnie">Andonicat (Izq) <span id="val-bonnie" class="ai-val">3</span></label>
+                <input id="ai-bonnie" type="range" min="0" max="20" value="3">
+              </div>
+
+              <div class="ai-slider-row">
+                <label for="ai-chica">Joel (Der) <span id="val-chica" class="ai-val">2</span></label>
+                <input id="ai-chica" type="range" min="0" max="20" value="2">
+              </div>
+
+              <div class="ai-slider-row">
+                <label for="ai-foxy">Navajitas (Rincón VIP) <span id="val-foxy" class="ai-val">1</span></label>
+                <input id="ai-foxy" type="range" min="0" max="20" value="1">
+              </div>
+
+              <div class="ai-slider-row">
+                <label for="ai-freddy">Rat (Sigilo) <span id="val-freddy" class="ai-val">0</span></label>
+                <input id="ai-freddy" type="range" min="0" max="20" value="0">
+              </div>
+
+              <div class="ai-slider-row">
+                <label for="ai-golden">Axular (Esq. Nevera) <span id="val-golden" class="ai-val">1</span></label>
+                <input id="ai-golden" type="range" min="0" max="20" value="1">
+              </div>
+
+              <div class="preset-quick-row">
+                <button type="button" class="btn-mini" data-preset="0,0,0,0,0">Calma (0)</button>
+                <button type="button" class="btn-mini" data-preset="10,10,10,10,10">Difícil (10)</button>
+                <button type="button" class="btn-mini danger" data-preset="20,20,20,20,20">Modo 5/20</button>
+              </div>
+
+              <hr class="divider">
+
+              <div class="test-options">
+                <div class="section-label">OPCIONES DE PRUEBA</div>
+                <div class="option-row">
+                  <label for="select-timescale">Duración de la noche:</label>
+                  <select id="select-timescale">
+                    <option value="1" selected>Estándar: 6 min (60s/hora)</option>
+                    <option value="4">Rápida (Pruebas): 1.5 min (15s/hora)</option>
+                  </select>
+                </div>
+                <label class="checkbox-row">
+                  <input id="chk-radar" type="checkbox">
+                  <span>Mostrar radar IA en el minimapa (Pruebas)</span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 1B. GALERIA DE MODELOS -->
+      <section id="screen-models" class="overlay-screen hidden">
+        <div class="models-panel">
+          <div class="models-header">
+            <div>
+              <p class="menu-kicker">LOKAL FAT</p>
+              <h2 class="models-title">MODELOS DE LOKAL ANDONI</h2>
+            </div>
+            <div class="models-header-actions">
+              <button id="btn-gallery-lighting" type="button" class="btn-secondary">Iluminación: NORMAL</button>
+              <button id="btn-close-models" type="button" class="btn-primary btn-compact">← VOLVER AL MENÚ</button>
+            </div>
+          </div>
+
+          <div class="models-grid">
+            <article class="model-card">
+              <canvas class="model-canvas" data-model="bonnie" width="200" height="270"></canvas>
+              <div class="model-info">
+                <div class="model-name">ANDONICAT</div>
+                <div class="model-tag">Pasillo Baños (Izq)</div>
+                <p class="model-desc">Delgadito, rubio y pálido en chándal con capucha. Viene por el pasillo de los baños a por el chocolate.</p>
+              </div>
+            </article>
+
+            <article class="model-card">
+              <canvas class="model-canvas" data-model="chica" width="200" height="270"></canvas>
+              <div class="model-info">
+                <div class="model-name">JOEL</div>
+                <div class="model-tag">Pasillo Entrada (Der)</div>
+                <p class="model-desc">Sin barba, pelo oscuro corto y Nike Tech gris. Se acerca por la entrada del lokal a por el chocolate.</p>
+              </div>
+            </article>
+
+            <article class="model-card">
+              <canvas class="model-canvas" data-model="foxy" width="200" height="270"></canvas>
+              <div class="model-info">
+                <div class="model-name">NAVAJITAS</div>
+                <div class="model-tag">CAM 1C · Rincón VIP</div>
+                <p class="model-desc">Chico alto de rizos haciéndose el guapo. Si no vigilas el Rincón VIP, correrá a por el chocolate.</p>
+              </div>
+            </article>
+
+            <article class="model-card">
+              <canvas class="model-canvas" data-model="freddy" width="200" height="270"></canvas>
+              <div class="model-info">
+                <div class="model-name">RAT</div>
+                <div class="model-tag">Sigilo · Esq. Altavoz</div>
+                <p class="model-desc">Con barba, bigote y gorra de leopardo. Solo se congela si lo miras en cámara mientras busca chocolate.</p>
+              </div>
+            </article>
+
+            <article class="model-card golden-card">
+              <canvas class="model-canvas" data-model="golden_freddy" width="200" height="270"></canvas>
+              <div class="model-info">
+                <div class="model-name">AXULAR</div>
+                <div class="model-tag">Alucinación · Esq. Nevera</div>
+                <p class="model-desc">Delgadito con gorro del Chelsea, sudadera negra y pantalones anchos. Sube el monitor o te quitará el chocolate.</p>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. PANTALLA INTRO DE NOCHE -->
+      <section id="screen-intro" class="overlay-screen hidden">
+        <div class="intro-box">
+          <div id="intro-time" class="intro-time">12:00 AM</div>
+          <div id="intro-night" class="intro-night">NOCHE 1</div>
+        </div>
+      </section>
+
+      <!-- 3. HUD EN PARTIDA -->
+      <div id="hud-playing" class="overlay-hud hidden pointer-none">
+        <!-- Arriba Izquierda: Utilidades -->
+        <div class="hud-top-left pointer-auto">
+          <button id="btn-hud-mute" type="button" class="hud-chip" title="Silenciar (M)">🔊 Audio</button>
+          <button id="btn-hud-fullscreen" type="button" class="hud-chip" title="Pantalla completa">⛶ Pantalla</button>
+          <button id="btn-hud-menu" type="button" class="hud-chip">✕ Salir</button>
+          <div class="key-legend">Q/A Izq · E/D Der · F Choco · Espacio Cam</div>
+        </div>
+
+        <!-- Arriba Derecha: Reloj y Noche -->
+        <div class="hud-top-right">
+          <div id="hud-clock" class="hud-clock">12 AM</div>
+          <div id="hud-night" class="hud-night">Noche 1</div>
+          <div id="hud-date" class="hud-date">13 NOV 2026</div>
+        </div>
+
+        <!-- Abajo Izquierda: Energia y Consumo -->
+        <div class="hud-bottom-left">
+          <div class="power-line">Energía restante: <strong id="hud-power">100%</strong></div>
+          <div class="usage-line">
+            <span>Consumo:</span>
+            <div id="usage-bars" class="usage-bars">
+              <span class="bar active"></span>
+              <span class="bar"></span>
+              <span class="bar"></span>
+              <span class="bar"></span>
+              <span class="bar"></span>
+              <span class="bar"></span>
+            </div>
+          </div>
+          <div class="awake-line">
+            <span>Vigilia:</span>
+            <div class="awake-track"><div id="awake-fill" class="awake-fill"></div></div>
+            <strong id="hud-awake">100%</strong>
+          </div>
+          <div class="choco-row">
+            <div id="hud-choco" class="choco-line">🍫 Choco: <strong>12/12</strong></div>
+            <button id="btn-use-choco" type="button" class="btn-choco pointer-auto" title="Consumir papel enrolado (F)">💨 Calada [F]</button>
+          </div>
+        </div>
+
+        <!-- Overlay CCTV (visible solo cuando monitorOpen === true) -->
+        <div id="cctv-overlay" class="cctv-overlay hidden pointer-none">
+          <div class="cctv-cam-header">
+            <div id="cctv-cam-title" class="cctv-cam-title">CAM 1A — Zona Sofás</div>
+            <div id="cctv-cam-subtitle" class="cctv-cam-subtitle">TRANSMISIÓN EN VIVO</div>
+          </div>
+
+          <div class="cctv-map-panel pointer-auto">
+            <div class="map-title">PLANO LOKAL ANDONI</div>
+            <div class="map-diagram">
+              <!-- Conexiones visuales del plano -->
+              <div class="map-corridor corridor-stage"></div>
+              <div class="map-corridor corridor-west"></div>
+              <div class="map-corridor corridor-east"></div>
+
+              <button type="button" class="cam-node active" data-cam="CAM 1A" style="left: 112px; top: 14px;">CAM 1A<small>Sofás</small><span class="radar-dots" data-radar="CAM 1A"></span></button>
+              <button type="button" class="cam-node" data-cam="CAM 1B" style="left: 102px; top: 72px;">CAM 1B<small>Futbolín</small><span class="radar-dots" data-radar="CAM 1B"></span></button>
+              <button type="button" class="cam-node" data-cam="CAM 1C" style="left: 14px; top: 96px;">CAM 1C<small>Rincón VIP</small><span class="radar-dots" data-radar="CAM 1C"></span></button>
+              <button type="button" class="cam-node" data-cam="CAM 2A" style="left: 44px; top: 162px;">CAM 2A<small>Pas. Baños</small><span class="radar-dots" data-radar="CAM 2A"></span></button>
+              <button type="button" class="cam-node" data-cam="CAM 2B" style="left: 44px; top: 214px;">CAM 2B<small>Esq. Nevera</small><span class="radar-dots" data-radar="CAM 2B"></span></button>
+              <button type="button" class="cam-node" data-cam="CAM 4A" style="left: 176px; top: 162px;">CAM 4A<small>Pas. Entrada</small><span class="radar-dots" data-radar="CAM 4A"></span></button>
+              <button type="button" class="cam-node" data-cam="CAM 4B" style="left: 176px; top: 214px;">CAM 4B<small>Esq. Altavoz</small><span class="radar-dots" data-radar="CAM 4B"></span></button>
+
+              <div class="map-you-box">TÚ<br><small>CHOCOLATE</small></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Controles tactiles rapidos en movil -->
+        <div id="mobile-controls" class="mobile-controls pointer-none">
+          <div class="mob-col mob-left pointer-auto">
+            <button id="btn-mob-left-door" type="button" class="mob-btn door-open">🚪 IZQ</button>
+            <button id="btn-mob-left-light" type="button" class="mob-btn">💡 IZQ</button>
+          </div>
+          <div class="mob-col mob-right pointer-auto">
+            <button id="btn-mob-right-door" type="button" class="mob-btn door-open">🚪 DER</button>
+            <button id="btn-mob-right-light" type="button" class="mob-btn">💡 DER</button>
+          </div>
+        </div>
+
+        <!-- Boton Inferior del Monitor -->
+        <button id="btn-monitor-toggle" type="button" class="monitor-toggle-btn pointer-auto">
+          ▲ ABRIR MONITOR [ESPACIO]
+        </button>
+      </div>
+
+      <!-- 4. PANTALLA DE VICTORIA (6:00 AM) -->
+      <section id="screen-win" class="overlay-screen hidden">
+        <div class="end-box">
+          <div id="win-clock" class="win-clock">6:00 AM</div>
+          <div id="win-subtitle" class="win-subtitle">¡SALVASTE EL CHOCOLATE!</div>
+          <div class="end-actions">
+            <button id="btn-next-night" type="button" class="btn-primary">SIGUIENTE NOCHE</button>
+            <button id="btn-win-menu" type="button" class="btn-secondary">MENÚ PRINCIPAL</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. PANTALLA DE GAME OVER -->
+      <section id="screen-gameover" class="overlay-screen hidden">
+        <div class="end-box gameover">
+          <h2 class="gameover-title">SIN CHOCOLATE</h2>
+          <p id="gameover-reason" class="gameover-reason">¡Rat se llevó tu chocolate!</p>
+          <p id="gameover-time" class="gameover-time">Hora alcanzada: 3:00 AM</p>
+          <div class="end-actions">
+            <button id="btn-retry-night" type="button" class="btn-primary">REINTENTAR NOCHE</button>
+            <button id="btn-gameover-menu" type="button" class="btn-secondary">MENÚ PRINCIPAL</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Aviso de orientacion horizontal para moviles -->
+      <div id="portrait-warning" class="portrait-warning">
+        <div class="portrait-card">
+          <div class="portrait-icon">📱↻</div>
+          <h3>GIRA EL MÓVIL EN HORIZONTAL</h3>
+          <p>Para ver mejor las puertas de Lokal Andoni y los controles táctiles, usa el teléfono apaisado.</p>
+          <button id="btn-dismiss-portrait" type="button" class="btn-secondary">Continuar igual</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Orden estricto de carga (sin ES modules para soportar file:// directo) -->
+  <script src="audio.js?v=10"></script>
+  <script src="ai.js?v=10"></script>
+  <script src="renderer.js?v=10"></script>
+  <script src="engine.js?v=10"></script>
+</body>
+</html>
