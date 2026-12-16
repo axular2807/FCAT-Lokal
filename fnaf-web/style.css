@@ -853,68 +853,7 @@ body {
   color: #aeb4c4;
 }
 
-/* CONTROLES TACTILES Y ADAPTACION MOVIL */
-.mobile-controls {
-  display: none;
-  position: absolute;
-  inset: 0;
-  z-index: 14;
-}
-
-.mob-col {
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.mob-left {
-  left: 10px;
-}
-
-.mob-right {
-  right: 10px;
-}
-
-.mob-btn {
-  min-width: 72px;
-  padding: 11px 10px;
-  background: rgba(18, 20, 28, 0.82);
-  border: 2px solid #575e75;
-  color: #e6e9f2;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: bold;
-  cursor: pointer;
-  border-radius: 6px;
-}
-
-.mob-btn.door-open {
-  border-color: #c93434;
-  background: rgba(88, 18, 18, 0.78);
-  color: #ffd6d6;
-}
-
-.mob-btn.door-closed {
-  border-color: #2bd965;
-  background: rgba(18, 92, 42, 0.85);
-  color: #dcffe6;
-}
-
-.mob-btn.light-on {
-  border-color: #ffe45e;
-  background: rgba(176, 146, 26, 0.88);
-  color: #fffbe0;
-}
-
-.mob-btn.jammed {
-  border-color: #ff4f4f;
-  background: rgba(45, 10, 10, 0.88);
-  color: #ff7a7a;
-}
-
+/* ADAPTACION MOVIL */
 .portrait-warning {
   display: none;
   position: absolute;
@@ -957,10 +896,6 @@ body {
 }
 
 @media (pointer: coarse), (max-width: 920px) {
-  .mobile-controls {
-    display: block;
-  }
-
   .key-legend {
     display: none;
   }
@@ -1041,25 +976,6 @@ body {
 
   .hud-date {
     font-size: 9px;
-  }
-
-  .mob-col {
-    top: 39%;
-    gap: 6px;
-  }
-
-  .mob-left {
-    left: 8px;
-  }
-
-  .mob-right {
-    right: 8px;
-  }
-
-  .mob-btn {
-    min-width: 58px;
-    padding: 7px 8px;
-    font-size: 10.5px;
   }
 
   .hud-bottom-left {

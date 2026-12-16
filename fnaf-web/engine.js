@@ -160,11 +160,6 @@
       btnHudMute: document.getElementById('btn-hud-mute'),
       btnHudFullscreen: document.getElementById('btn-hud-fullscreen'),
       btnHudMenu: document.getElementById('btn-hud-menu'),
-      mobileControls: document.getElementById('mobile-controls'),
-      btnMobLeftDoor: document.getElementById('btn-mob-left-door'),
-      btnMobLeftLight: document.getElementById('btn-mob-left-light'),
-      btnMobRightDoor: document.getElementById('btn-mob-right-door'),
-      btnMobRightLight: document.getElementById('btn-mob-right-light'),
       portraitWarning: document.getElementById('portrait-warning'),
       btnDismissPortrait: document.getElementById('btn-dismiss-portrait'),
       hudClock: document.getElementById('hud-clock'),
@@ -341,24 +336,6 @@
     window.addEventListener('appinstalled', function () {
       self.deferredInstallPrompt = null;
       self.dom.btnInstallApp.classList.add('hidden');
-    });
-
-    // Controles tactiles rapidos en movil
-    this.dom.btnMobLeftDoor.addEventListener('click', function () {
-      self.audio.init();
-      if (self.state === STATES.PLAYING && !self.monitorOpen) self._toggleDoor('left');
-    });
-    this.dom.btnMobLeftLight.addEventListener('click', function () {
-      self.audio.init();
-      if (self.state === STATES.PLAYING && !self.monitorOpen) self._toggleLight('left');
-    });
-    this.dom.btnMobRightDoor.addEventListener('click', function () {
-      self.audio.init();
-      if (self.state === STATES.PLAYING && !self.monitorOpen) self._toggleDoor('right');
-    });
-    this.dom.btnMobRightLight.addEventListener('click', function () {
-      self.audio.init();
-      if (self.state === STATES.PLAYING && !self.monitorOpen) self._toggleLight('right');
     });
 
     this.dom.btnMonitorToggle.addEventListener('click', function () {
@@ -1117,8 +1094,8 @@
 
     // 4. DRENAJE DE BATERIA
     this._recomputeUsage();
-    var nightDrainExtra = Math.max(0, this.selectedNight - 1) * 0.015;
-    var drainPerSec = (this.usageBars * 0.145 + nightDrainExtra) * this.timeScale;
+    var nightDrainExtra = Math.max(0, this.selectedNight - 1) * 0.008;
+    var drainPerSec = (this.usageBars * 0.135 + nightDrainExtra) * this.timeScale;
     this.power = Math.max(0, this.power - drainPerSec * dt);
 
     if (this.power <= 0) {
@@ -1127,7 +1104,7 @@
     }
 
     // 4B. DRENAJE DE VIGILIA (si llega a 0% te duermes y Rat se lleva el chocolate)
-    this.awake = Math.max(0, this.awake - 1.65 * scaledDt);
+    this.awake = Math.max(0, this.awake - 1.55 * scaledDt);
     if (this.awake <= 0) {
       this.fellAsleep = true;
       this._triggerJumpscare('freddy');
@@ -1215,17 +1192,6 @@
         this.dom.btnUseChoco.className = 'btn-choco pointer-auto';
         this.dom.btnUseChoco.disabled =
           this.state !== STATES.PLAYING || this.monitorOpen || this.smokeAnim > 0.35;
-      }
-    }
-
-    if (this.dom.mobileControls) {
-      var showMob = this.state === STATES.PLAYING && !this.monitorOpen;
-      this.dom.mobileControls.classList.toggle('hidden', !showMob);
-      if (showMob) {
-        this.dom.btnMobLeftDoor.className = 'mob-btn ' + (this.jamLeft ? 'jammed' : this.leftDoorClosed ? 'door-closed' : 'door-open');
-        this.dom.btnMobRightDoor.className = 'mob-btn ' + (this.jamRight ? 'jammed' : this.rightDoorClosed ? 'door-closed' : 'door-open');
-        this.dom.btnMobLeftLight.className = 'mob-btn ' + (this.jamLeft ? 'jammed' : this.leftLightOn ? 'light-on' : '');
-        this.dom.btnMobRightLight.className = 'mob-btn ' + (this.jamRight ? 'jammed' : this.rightLightOn ? 'light-on' : '');
       }
     }
 

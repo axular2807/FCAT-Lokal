@@ -446,16 +446,14 @@
     } else if (fr.location === 'CAM 4A') {
       fr.location = 'CAM 4B';
     } else if (fr.location === 'CAM 4B') {
-      // Desde CAM 4B ataca si el jugador sube el monitor en otra camara con puerta derecha abierta
+      // Desde CAM 4B solo entra si el jugador sube el monitor en otra camara con puerta derecha abierta
       if (gameState.monitorOpen && gameState.currentCam !== 'CAM 4B' && !gameState.rightDoorClosed) {
         fr.inOffice = true;
         fr.location = 'OFFICE_FREDDY_IN';
         fr.attackWait = 0;
-      } else if (!gameState.monitorOpen && !gameState.rightDoorClosed && Math.random() < 0.32) {
-        // Tambien puede entrar en silencio si se descuida demasiado la puerta derecha
-        fr.inOffice = true;
-        fr.location = 'OFFICE_FREDDY_IN';
-        fr.attackWait = 1.5;
+      } else if (gameState.rightDoorClosed && Math.random() < 0.35) {
+        // Si la puerta derecha esta cerrada durante su intento, retrocede a CAM 4A
+        fr.location = 'CAM 4A';
       }
     }
 
