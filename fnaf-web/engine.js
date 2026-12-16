@@ -17,6 +17,7 @@
   var HOUR_DURATION_SEC = 60; // 1 hora del juego = 60s reales (total 6 minutos = 360s)
   var CHOCO_MAX = 5;
   var RESTOCK_DURATION = 2.8;
+  var CHOCO_EFFECT_DURATION = 6.5;
 
   function GameEngine() {
     this.canvas = document.getElementById('game-canvas');
@@ -58,6 +59,7 @@
     this.awake = 100.0;
     this.chocoStock = CHOCO_MAX;
     this.smokeAnim = 0;
+    this.chocoEffectTimer = 0;
     this.restocking = false;
     this.restockTimer = 0;
     this.fellAsleep = false;
@@ -796,6 +798,7 @@
     this.awake = 100.0;
     this.chocoStock = CHOCO_MAX;
     this.smokeAnim = 0;
+    this.chocoEffectTimer = 0;
     this.restocking = false;
     this.restockTimer = 0;
     this.fellAsleep = false;
@@ -830,6 +833,7 @@
 
     this.chocoStock -= 1;
     this.smokeAnim = 1.8;
+    this.chocoEffectTimer = CHOCO_EFFECT_DURATION;
     this.awake = Math.min(100, this.awake + 42);
     this.audio.playSmokePuff();
     this.renderer.spawnSmokeBurst(26);
@@ -1065,6 +1069,10 @@
       if (this.smokeAnim > 0.45 && Math.random() < 0.7) {
         this.renderer.spawnSmokeBurst(1);
       }
+    }
+
+    if (this.chocoEffectTimer > 0) {
+      this.chocoEffectTimer = Math.max(0, this.chocoEffectTimer - dt);
     }
 
     if (this.state === STATES.NIGHT_INTRO) {
@@ -1365,12 +1373,23 @@
       return;
     }
 
+    var chocoEffect = 0;
+    if (this.chocoEffectTimer > 0) {
+      var elapsedFx = CHOCO_EFFECT_DURATION - this.chocoEffectTimer;
+      var rampIn = Math.min(1, elapsedFx / 0.28);
+      var fadeOut = Math.pow(this.chocoEffectTimer / CHOCO_EFFECT_DURATION, 0.72);
+      chocoEffect = rampIn * fadeOut;
+    }
+    var chocoBurst = this.smokeAnim > 1.25 ? (this.smokeAnim - 1.25) / 0.55 : 0;
+
     if (this.state === STATES.PLAYING && this.monitorOpen) {
       this.renderer.renderCameraScene(
         {
           currentCam: this.currentCam,
           camDisrupted: this.camDisrupted,
-          awake: this.awake
+          awake: this.awake,
+          chocoEffect: chocoEffect,
+          chocoBurst: chocoBurst
         },
         this.ai,
         this.totalTime
@@ -1396,6 +1415,8 @@
         goldenFreddyInOffice: this.ai.goldenFreddy.inOffice,
         awake: this.awake,
         smokeAnim: this.smokeAnim,
+        chocoEffect: chocoEffect,
+        chocoBurst: chocoBurst,
         chocoStock: this.chocoStock,
         restockProgress: this.restocking ? Math.max(0.02, 1 - this.restockTimer / RESTOCK_DURATION) : 0,
         outageFreddyVisible: this.state === STATES.POWER_OUTAGE && this.outagePhase === 1,

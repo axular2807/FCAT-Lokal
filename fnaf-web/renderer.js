@@ -283,6 +283,93 @@
     ctx.restore();
   };
 
+  Renderer.prototype._drawChocoScreenEffect = function (ctx, intensity, burst, time, isCamera) {
+    if ((!intensity || intensity <= 0.005) && (!burst || burst <= 0.005)) return;
+
+    var k = isCamera ? (intensity || 0) * 0.65 : (intensity || 0);
+    var b = isCamera ? (burst || 0) * 0.55 : (burst || 0);
+
+    ctx.save();
+
+    // 1. Destello inicial calido desde abajo al dar la calada
+    if (b > 0.01) {
+      var flash = ctx.createRadialGradient(
+        LOGICAL_W * 0.52, LOGICAL_H * 0.9, 20,
+        LOGICAL_W * 0.52, LOGICAL_H * 0.65, LOGICAL_W * 0.72
+      );
+      flash.addColorStop(0, 'rgba(255, 200, 105, ' + (b * 0.28).toFixed(3) + ')');
+      flash.addColorStop(0.55, 'rgba(218, 125, 48, ' + (b * 0.14).toFixed(3) + ')');
+      flash.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = flash;
+      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+    }
+
+    if (k > 0.005) {
+      // 2. Aura cambiante ambar / violeta / cian en los bordes
+      var phase = time * 1.4;
+      var wGold = 0.5 + 0.5 * Math.sin(phase);
+      var wViolet = 0.5 + 0.5 * Math.sin(phase + 2.094);
+      var wCyan = 0.5 + 0.5 * Math.sin(phase + 4.188);
+      var wSum = wGold + wViolet + wCyan || 1;
+      var rCol = Math.round((255 * wGold + 188 * wViolet + 68 * wCyan) / wSum);
+      var gCol = Math.round((165 * wGold + 72 * wViolet + 232 * wCyan) / wSum);
+      var bCol = Math.round((52 * wGold + 255 * wViolet + 255 * wCyan) / wSum);
+
+      var aura = ctx.createRadialGradient(
+        LOGICAL_W / 2, LOGICAL_H / 2, LOGICAL_H * 0.24,
+        LOGICAL_W / 2, LOGICAL_H / 2, LOGICAL_W * 0.68
+      );
+      aura.addColorStop(0, 'rgba(' + rCol + ',' + gCol + ',' + bCol + ',0)');
+      aura.addColorStop(0.65, 'rgba(' + rCol + ',' + gCol + ',' + bCol + ',' + (0.14 * k).toFixed(3) + ')');
+      aura.addColorStop(1, 'rgba(' + rCol + ',' + gCol + ',' + bCol + ',' + (0.34 * k).toFixed(3) + ')');
+      ctx.fillStyle = aura;
+      ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+      // 3. Aberracion cromatica lateral y ondas suaves en modo screen
+      ctx.globalCompositeOperation = 'screen';
+
+      var leftChroma = ctx.createLinearGradient(0, 0, 160, 0);
+      leftChroma.addColorStop(0, 'rgba(255, 70, 165, ' + (0.15 * k).toFixed(3) + ')');
+      leftChroma.addColorStop(1, 'rgba(255, 70, 165, 0)');
+      ctx.fillStyle = leftChroma;
+      ctx.fillRect(0, 0, 160, LOGICAL_H);
+
+      var rightChroma = ctx.createLinearGradient(LOGICAL_W - 160, 0, LOGICAL_W, 0);
+      rightChroma.addColorStop(0, 'rgba(60, 230, 255, 0)');
+      rightChroma.addColorStop(1, 'rgba(60, 230, 255, ' + (0.15 * k).toFixed(3) + ')');
+      ctx.fillStyle = rightChroma;
+      ctx.fillRect(LOGICAL_W - 160, 0, 160, LOGICAL_H);
+
+      for (var w = 0; w < 3; w++) {
+        var wy = ((time * (48 + w * 18) + w * 240) % (LOGICAL_H + 140)) - 70;
+        var waveGrad = ctx.createLinearGradient(0, wy - 45, 0, wy + 45);
+        waveGrad.addColorStop(0, 'rgba(' + rCol + ',' + gCol + ',' + bCol + ',0)');
+        waveGrad.addColorStop(0.5, 'rgba(' + rCol + ',' + gCol + ',' + bCol + ',' + (0.07 * k).toFixed(3) + ')');
+        waveGrad.addColorStop(1, 'rgba(' + rCol + ',' + gCol + ',' + bCol + ',0)');
+        ctx.fillStyle = waveGrad;
+        ctx.fillRect(0, wy - 45, LOGICAL_W, 90);
+      }
+
+      // 4. Orbes bokeh flotantes suaves
+      var orbColors = ['255, 185, 78', '192, 95, 255', '82, 235, 255'];
+      for (var o = 0; o < 10; o++) {
+        var ox = ((o * 137 + Math.sin(time * 0.9 + o * 1.3) * 58) % LOGICAL_W + LOGICAL_W) % LOGICAL_W;
+        var oy = ((LOGICAL_H - ((time * (34 + (o % 4) * 11) + o * 85) % (LOGICAL_H + 90))) + 45);
+        var orad = 14 + (o % 4) * 6;
+        var oc = orbColors[o % orbColors.length];
+        var orbGrad = ctx.createRadialGradient(ox, oy, 1, ox, oy, orad);
+        orbGrad.addColorStop(0, 'rgba(' + oc + ',' + (0.11 * k).toFixed(3) + ')');
+        orbGrad.addColorStop(1, 'rgba(' + oc + ',0)');
+        ctx.fillStyle = orbGrad;
+        ctx.beginPath();
+        ctx.arc(ox, oy, orad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    ctx.restore();
+  };
+
   // --- DIBUJO DE ANIMATRONICOS VECTORIALES ---
 
   Renderer.prototype._drawGlowingEyes = function (ctx, x, y, sep, r, color, glow) {
@@ -1387,6 +1474,19 @@
     ctx.fillStyle = '#050507';
     ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
+    // Balanceo y respiracion suave al consumir chocolate
+    if (!isOutage && state.chocoEffect && state.chocoEffect > 0.005) {
+      var fx = state.chocoEffect;
+      var swayZoom = 1 + fx * (0.022 + Math.sin(time * 2.6) * 0.012);
+      var swayRot = Math.sin(time * 1.9) * 0.014 * fx;
+      var swayX = Math.sin(time * 2.3) * 10 * fx;
+      var swayY = Math.cos(time * 1.7) * 6 * fx;
+      ctx.translate(LOGICAL_W / 2 + swayX, LOGICAL_H / 2 + swayY);
+      ctx.rotate(swayRot);
+      ctx.scale(swayZoom, swayZoom);
+      ctx.translate(-LOGICAL_W / 2, -LOGICAL_H / 2);
+    }
+
     // Traslacion panoramica del mundo (1760px dentro de 1280px)
     var worldShift = -PAN_MAX - panOffset;
     ctx.translate(worldShift, 0);
@@ -1537,6 +1637,9 @@
       }
     }
     this._drawSmokeParticles(ctx, 1.0);
+    if (!isOutage) {
+      this._drawChocoScreenEffect(ctx, state.chocoEffect, state.chocoBurst, time, false);
+    }
     this._drawSleepEyelids(ctx, state.awake, time);
 
     // Efecto CRT sutil sobre la vista
@@ -1978,6 +2081,7 @@
     ctx.restore();
 
     this._drawSmokeParticles(ctx, 0.45);
+    this._drawChocoScreenEffect(ctx, state.chocoEffect, state.chocoBurst, time, true);
     this._drawSleepEyelids(ctx, state.awake, time);
   };
 
