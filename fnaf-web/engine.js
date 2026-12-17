@@ -37,6 +37,7 @@
     this.customLevels = { bonnie: 3, chica: 2, foxy: 1, freddy: 0, golden_freddy: 1 };
     this.galleryOpen = false;
     this.galleryDarkMode = false;
+    this.activeModelTab = 'bonnie';
 
     // Estado de partida
     this.nightElapsed = 0; // segundos de juego escalados (0..360)
@@ -236,6 +237,8 @@
     this.presetButtons = Array.prototype.slice.call(document.querySelectorAll('.btn-mini'));
     this.camButtons = Array.prototype.slice.call(document.querySelectorAll('.cam-node'));
     this.modelCanvases = Array.prototype.slice.call(document.querySelectorAll('.model-canvas'));
+    this.modelTabButtons = Array.prototype.slice.call(document.querySelectorAll('.model-tab-btn'));
+    this.modelDossierCards = Array.prototype.slice.call(document.querySelectorAll('.model-dossier-card'));
     this.radarNodes = {};
     var radarSpans = document.querySelectorAll('.radar-dots');
     for (var i = 0; i < radarSpans.length; i++) {
@@ -352,6 +355,13 @@
     this.dom.btnCloseModels.addEventListener('click', function () {
       self._setGalleryOpen(false);
     });
+
+    for (var mt = 0; mt < this.modelTabButtons.length; mt++) {
+      this.modelTabButtons[mt].addEventListener('click', function () {
+        var tabId = this.getAttribute('data-model-tab');
+        self._selectModelTab(tabId);
+      });
+    }
 
     this.dom.btnGalleryLighting.addEventListener('click', function () {
       self.galleryDarkMode = !self.galleryDarkMode;
@@ -850,10 +860,25 @@
     }
   };
 
+  GameEngine.prototype._selectModelTab = function (modelId) {
+    if (!modelId) return;
+    this.activeModelTab = modelId;
+    for (var i = 0; i < this.modelTabButtons.length; i++) {
+      var btn = this.modelTabButtons[i];
+      btn.classList.toggle('active', btn.getAttribute('data-model-tab') === modelId);
+    }
+    for (var j = 0; j < this.modelDossierCards.length; j++) {
+      var card = this.modelDossierCards[j];
+      card.classList.toggle('hidden', card.getAttribute('data-model-panel') !== modelId);
+    }
+    this._renderModelsGallery();
+  };
+
   GameEngine.prototype._renderModelsGallery = function () {
     for (var i = 0; i < this.modelCanvases.length; i++) {
       var c = this.modelCanvases[i];
       var modelId = c.getAttribute('data-model');
+      if (modelId !== this.activeModelTab) continue;
       this.renderer.renderModelPreview(c, modelId, {
         dark: this.galleryDarkMode,
         time: this.totalTime

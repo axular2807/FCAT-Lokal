@@ -10,10 +10,10 @@
   <meta name="apple-mobile-web-app-title" content="Lokal Andoni">
   <meta name="format-detection" content="telephone=no">
   <title>5 Noches en Lokal Andoni</title>
-  <link rel="manifest" href="manifest.json?v=37">
+  <link rel="manifest" href="manifest.json?v=38">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=37">
+  <link rel="stylesheet" href="style.css?v=38">
   <script type="importmap">
     {
       "imports": {
@@ -150,49 +150,127 @@
             </div>
           </div>
 
-          <div class="models-grid">
-            <article class="model-card">
-              <canvas class="model-canvas" data-model="bonnie" width="200" height="270"></canvas>
-              <div class="model-info">
-                <div class="model-name">ANDONICAT</div>
-                <div class="model-tag">Pasillo Baños (Izq)</div>
-                <p class="model-desc">Rubio ceniza despeinado con piercing y sudadera Nike gris. Viene por el pasillo de los baños a por el chocolate.</p>
+          <div class="model-tabs" role="tablist" aria-label="Personajes de Lokal Andoni">
+            <button type="button" class="model-tab-btn active" data-model-tab="bonnie">ANDONICAT</button>
+            <button type="button" class="model-tab-btn" data-model-tab="chica">JOEL</button>
+            <button type="button" class="model-tab-btn" data-model-tab="foxy">NAVAJITAS</button>
+            <button type="button" class="model-tab-btn" data-model-tab="freddy">RAT</button>
+            <button type="button" class="model-tab-btn golden-tab" data-model-tab="golden_freddy">AXULAR</button>
+          </div>
+
+          <div class="models-dossier-wrap">
+            <!-- 1. ANDONICAT -->
+            <article class="model-dossier-card" data-model-panel="bonnie">
+              <canvas class="model-canvas" data-model="bonnie" width="240" height="324"></canvas>
+              <div class="model-dossier-body">
+                <div class="dossier-header">
+                  <div class="model-name">ANDONICAT</div>
+                  <div class="model-tag">Ruta Izquierda · Pasillo Baños</div>
+                </div>
+                <div class="dossier-block">
+                  <div class="dossier-block-title">PERFIL</div>
+                  <p class="model-desc">Rubio ceniza despeinado con piercings y sudadera Nike gris. Merodea siempre por la zona de los baños buscando tu chocolate.</p>
+                </div>
+                <div class="dossier-block attack">
+                  <div class="dossier-block-title">⚔️ CÓMO ATACA</div>
+                  <p class="model-desc">Sale de <strong>CAM 1A</strong> y avanza por el lado izquierdo (<strong>CAM 1B → CAM 2A Baños → CAM 2B Nevera → Puerta Izquierda</strong>). Si entra con la puerta abierta, bloquea el panel izquierdo antes de atacarte.</p>
+                </div>
+                <div class="dossier-block defense">
+                  <div class="dossier-block-title">🛡️ CÓMO DEFENDERSE</div>
+                  <p class="model-desc">Pulsa la <strong>Luz Izquierda [A]</strong> para comprobar la ventana y cierra la <strong>Puerta Izquierda [Q]</strong> cuando lo veas ahí hasta oír sus pasos alejarse.</p>
+                </div>
               </div>
             </article>
 
-            <article class="model-card">
-              <canvas class="model-canvas" data-model="chica" width="200" height="270"></canvas>
-              <div class="model-info">
-                <div class="model-name">JOEL</div>
-                <div class="model-tag">Pasillo Entrada (Der)</div>
-                <p class="model-desc">Pelo corto ondulado, camiseta negra estampada y papada. Se acerca por la entrada del lokal a por el chocolate.</p>
+            <!-- 2. JOEL -->
+            <article class="model-dossier-card hidden" data-model-panel="chica">
+              <canvas class="model-canvas" data-model="chica" width="240" height="324"></canvas>
+              <div class="model-dossier-body">
+                <div class="dossier-header">
+                  <div class="model-name">JOEL</div>
+                  <div class="model-tag">Ruta Derecha · Pasillo Entrada</div>
+                </div>
+                <div class="dossier-block">
+                  <div class="dossier-block-title">PERFIL</div>
+                  <p class="model-desc"><strong>Le gusta beber cerveza con la barriga al aire.</strong> Pelo corto ondulado, camiseta negra de tigre y papada con 3 pelos. Se pasea por la entrada del lokal a por tu chocolate.</p>
+                </div>
+                <div class="dossier-block attack">
+                  <div class="dossier-block-title">⚔️ CÓMO ATACA</div>
+                  <p class="model-desc">Sale de <strong>CAM 1A</strong> y recorre el lado derecho (<strong>CAM 1B → CAM 3 Puerta Entrada → CAM 4A Pasillo Entrada → CAM 4B Altavoz → Puerta Derecha</strong>). Si entra en la oficina con la puerta abierta, atasca el panel derecho antes del jumpscare.</p>
+                </div>
+                <div class="dossier-block defense">
+                  <div class="dossier-block-title">🛡️ CÓMO DEFENDERSE</div>
+                  <p class="model-desc">Comprueba la ventana con la <strong>Luz Derecha [D]</strong> y cierra la <strong>Puerta Derecha [E]</strong> en cuanto asome por tu puerta.</p>
+                </div>
               </div>
             </article>
 
-            <article class="model-card">
-              <canvas class="model-canvas" data-model="foxy" width="200" height="270"></canvas>
-              <div class="model-info">
-                <div class="model-name">NAVAJITAS</div>
-                <div class="model-tag">CAM 1C · Rincón VIP</div>
-                <p class="model-desc">Pelo rizado brócoli, camiseta negra, cruz de diamantes, pulsera y anillos. Vigila el Rincón VIP o correrá a por el chocolate.</p>
+            <!-- 3. NAVAJITAS -->
+            <article class="model-dossier-card hidden" data-model-panel="foxy">
+              <canvas class="model-canvas" data-model="foxy" width="240" height="324"></canvas>
+              <div class="model-dossier-body">
+                <div class="dossier-header">
+                  <div class="model-name">NAVAJITAS</div>
+                  <div class="model-tag">CAM 1C · Rincón VIP</div>
+                </div>
+                <div class="dossier-block">
+                  <div class="dossier-block-title">PERFIL</div>
+                  <p class="model-desc">Alto, pelo rizado tipo brócoli, camiseta negra, cadena y cruz de diamantes, pulsera y anillos. Se esconde tras las cortinas moradas del Rincón VIP.</p>
+                </div>
+                <div class="dossier-block attack">
+                  <div class="dossier-block-title">⚔️ CÓMO ATACA</div>
+                  <p class="model-desc">Va abriendo la cortina de <strong>CAM 1C</strong> en 3 fases cuando pasas demasiado tiempo sin subir el monitor. En la fase 3 sale esprintando por <strong>CAM 2A</strong> hacia la puerta izquierda: si está abierta te quita el chocolate al instante.</p>
+                </div>
+                <div class="dossier-block defense">
+                  <div class="dossier-block-title">🛡️ CÓMO DEFENDERSE</div>
+                  <p class="model-desc">Revisa las cámaras con frecuencia para frenarlo. Si ves las cortinas abiertas del todo o lo ves corriendo por <strong>CAM 2A</strong>, cierra la <strong>Puerta Izquierda [Q]</strong> al momento (te golpeará la puerta y gastará algo de batería).</p>
+                </div>
               </div>
             </article>
 
-            <article class="model-card">
-              <canvas class="model-canvas" data-model="freddy" width="200" height="270"></canvas>
-              <div class="model-info">
-                <div class="model-name">RAT</div>
-                <div class="model-tag">Sigilo · Esq. Altavoz</div>
-                <p class="model-desc">Con barba, bigote y gorra de leopardo. Solo se congela si lo miras en cámara mientras busca chocolate.</p>
+            <!-- 4. RAT -->
+            <article class="model-dossier-card hidden" data-model-panel="freddy">
+              <canvas class="model-canvas" data-model="freddy" width="240" height="324"></canvas>
+              <div class="model-dossier-body">
+                <div class="dossier-header">
+                  <div class="model-name">RAT</div>
+                  <div class="model-tag">Sigilo · Ruta Derecha</div>
+                </div>
+                <div class="dossier-block">
+                  <div class="dossier-block-title">PERFIL</div>
+                  <p class="model-desc"><strong>Le gusta que le trepen.</strong> Lleva barba, bigote, gafas oscuras y gorra de leopardo. Se mueve en silencio por el lado derecho aprovechando cualquier despiste.</p>
+                </div>
+                <div class="dossier-block attack">
+                  <div class="dossier-block-title">⚔️ CÓMO ATACA</div>
+                  <p class="model-desc">Avanza por <strong>CAM 1A → CAM 1B → CAM 3 → CAM 4A → CAM 4B</strong> <strong>solo cuando NO lo estás mirando en su cámara</strong>. Si está en <strong>CAM 4B</strong> y cambias de cámara con la puerta derecha abierta, se cuela dentro y te ataca al bajar el monitor.</p>
+                </div>
+                <div class="dossier-block defense">
+                  <div class="dossier-block-title">🛡️ CÓMO DEFENDERSE</div>
+                  <p class="model-desc">Congélalo mirándolo directamente en su cámara (sobre todo en <strong>CAM 4B</strong>). Si está en <strong>CAM 4B</strong> y vas a mirar otra cámara, cierra antes la <strong>Puerta Derecha [E]</strong> para bloquearlo y hacerlo retroceder.</p>
+                </div>
               </div>
             </article>
 
-            <article class="model-card golden-card">
-              <canvas class="model-canvas" data-model="golden_freddy" width="200" height="270"></canvas>
-              <div class="model-info">
-                <div class="model-name">AXULAR</div>
-                <div class="model-tag">Alucinación · Esq. Nevera</div>
-                <p class="model-desc">Delgadito de pelo marrón, sudadera negra y pantalones anchos. Sube el monitor o te quitará el chocolate.</p>
+            <!-- 5. AXULAR -->
+            <article class="model-dossier-card golden-card hidden" data-model-panel="golden_freddy">
+              <canvas class="model-canvas" data-model="golden_freddy" width="240" height="324"></canvas>
+              <div class="model-dossier-body">
+                <div class="dossier-header">
+                  <div class="model-name">AXULAR</div>
+                  <div class="model-tag">Alucinación · Esq. Nevera (CAM 2B)</div>
+                </div>
+                <div class="dossier-block">
+                  <div class="dossier-block-title">PERFIL</div>
+                  <p class="model-desc">Delgadito, pelo marrón desordenado, pendiente negro, sudadera negra y pantalones anchos. Una presencia anómala ligada al póster de la nevera.</p>
+                </div>
+                <div class="dossier-block attack">
+                  <div class="dossier-block-title">⚔️ CÓMO ATACA</div>
+                  <p class="model-desc">Al revisar <strong>CAM 2B (Esq. Nevera)</strong>, su cara puede sustituir al póster de Rat. Si bajas el monitor con ese póster activo, aparece sentado justo delante de ti dentro de la oficina lanzando alucinaciones hasta atacarte.</p>
+                </div>
+                <div class="dossier-block defense">
+                  <div class="dossier-block-title">🛡️ CÓMO DEFENDERSE</div>
+                  <p class="model-desc">En cuanto lo veas sentado frente a tu mesa, vuelve a <strong>subir el monitor [ESPACIO]</strong> rápido para hacerlo desaparecer al instante.</p>
+                </div>
               </div>
             </article>
           </div>
@@ -362,11 +440,11 @@
   </div>
 
   <!-- Carga modular Three.js + logica principal -->
-  <script src="audio.js?v=37"></script>
-  <script src="ai.js?v=37"></script>
-  <script src="engine.js?v=37"></script>
+  <script src="audio.js?v=38"></script>
+  <script src="ai.js?v=38"></script>
+  <script src="engine.js?v=38"></script>
   <script type="module">
-    import { Renderer3D } from './camera3d.js?v=37';
+    import { Renderer3D } from './camera3d.js?v=38';
     window.FNAF = window.FNAF || {};
     window.FNAF.Renderer = Renderer3D;
     if (document.readyState === 'loading') {
