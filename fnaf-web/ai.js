@@ -9,6 +9,7 @@
     { id: 'CAM 1C', short: '1C', name: 'Rincón VIP', desc: 'Cortina del Rincón VIP' },
     { id: 'CAM 2A', short: '2A', name: 'Pasillo Baños', desc: 'Pasillo Izquierdo (Baños)' },
     { id: 'CAM 2B', short: '2B', name: 'Esq. Nevera', desc: 'Esquina de la Nevera' },
+    { id: 'CAM 3', short: '3', name: 'Puerta Entrada', desc: 'Acceso y Puerta Principal' },
     { id: 'CAM 4A', short: '4A', name: 'Pasillo Entrada', desc: 'Pasillo Derecho (Entrada)' },
     { id: 'CAM 4B', short: '4B', name: 'Esq. Altavoz', desc: 'Esquina del Altavoz' }
   ];
@@ -347,9 +348,11 @@
     if (c.location === 'CAM 1A') {
       c.location = 'CAM 1B';
     } else if (c.location === 'CAM 1B') {
-      c.location = Math.random() < 0.72 ? 'CAM 4A' : 'CAM 4B';
+      c.location = Math.random() < 0.75 ? 'CAM 3' : 'CAM 4A';
+    } else if (c.location === 'CAM 3') {
+      c.location = Math.random() < 0.80 ? 'CAM 4A' : 'CAM 1B';
     } else if (c.location === 'CAM 4A') {
-      c.location = Math.random() < 0.78 ? 'CAM 4B' : 'CAM 1B';
+      c.location = Math.random() < 0.78 ? 'CAM 4B' : 'CAM 3';
     } else if (c.location === 'CAM 4B') {
       c.location = 'RIGHT_DOOR';
       result.chicaEnteredDoor = true;
@@ -371,7 +374,7 @@
 
     if (oldLoc !== c.location) {
       this._triggerDisruptIfWatched(oldLoc, c.location, gameState);
-      if (c.location === 'CAM 4A' || c.location === 'CAM 4B' || c.location === 'RIGHT_DOOR') {
+      if (c.location === 'CAM 3' || c.location === 'CAM 4A' || c.location === 'CAM 4B' || c.location === 'RIGHT_DOOR') {
         this.audio.playFootsteps(0.65, 0.14);
       }
     }
@@ -471,6 +474,8 @@
     if (fr.location === 'CAM 1A') {
       fr.location = 'CAM 1B';
     } else if (fr.location === 'CAM 1B') {
+      fr.location = 'CAM 3';
+    } else if (fr.location === 'CAM 3') {
       fr.location = 'CAM 4A';
     } else if (fr.location === 'CAM 4A') {
       fr.location = 'CAM 4B';

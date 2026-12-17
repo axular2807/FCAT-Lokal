@@ -233,15 +233,15 @@ export function createLokalScene() {
   const hemi = new THREE.HemisphereLight(0xaec2eb, 0x3e4257, 0.34);
   scene.add(hemi);
 
-  // Suelo y techo general cubriendo todo el Lokal (-12..7 en X, -25..3 en Z)
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(21, 30), floorMat);
+  // Suelo y techo general cubriendo todo el Lokal (-13.5..12.5 en X, -26..4 en Z)
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(26, 30), floorMat);
   floor.rotation.x = -Math.PI / 2;
-  floor.position.set(-2.5, 0, -11);
+  floor.position.set(-0.5, 0, -11);
   scene.add(floor);
 
-  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(21, 30), ceilingMat);
+  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(26, 30), ceilingMat);
   ceiling.rotation.x = Math.PI / 2;
-  ceiling.position.set(-2.5, 3.25, -11);
+  ceiling.position.set(-0.5, 3.25, -11);
   scene.add(ceiling);
 
   const interactables = [];
@@ -710,7 +710,7 @@ export function createLokalScene() {
   const cam1bGroup = new THREE.Group();
   scene.add(cam1bGroup);
   addBox(cam1bGroup, 0.2, 3.25, 9.0, wallMat, -6.0, 1.625, -13.5);
-  addBox(cam1bGroup, 0.2, 3.25, 9.0, wallMat, 6.0, 1.625, -13.5);
+  addBox(cam1bGroup, 0.2, 3.25, 6.5, wallMat, 6.0, 1.625, -14.75);
   // Futbolin 3D en (-1.3, 0, -14.2)
   const foosGroup = new THREE.Group();
   foosGroup.position.set(-1.3, 0, -14.2);
@@ -838,19 +838,41 @@ export function createLokalScene() {
   cam2bPoster.rotation.y = Math.PI / 2;
   cam2bGroup.add(cam2bPoster);
 
+  // --- CAM 3: Puerta de Entrada (X: 6.0..10.2, Z: -11.5..-7.5) ---
+  const cam3Group = new THREE.Group();
+  scene.add(cam3Group);
+  addBox(cam3Group, 4.2, 3.25, 0.2, wallMat, 8.1, 1.625, -11.5);
+  addBox(cam3Group, 3.7, 3.25, 0.2, wallMat, 8.35, 1.625, -7.5);
+  addBox(cam3Group, 0.2, 3.25, 4.0, wallMat, 10.2, 1.625, -9.5);
+  // Puerta principal de entrada a la calle (X = 10.06, mirando hacia -X)
+  addBox(cam3Group, 0.16, 2.48, 1.68, metalMat, 10.08, 1.24, -9.5);
+  addBox(cam3Group, 0.14, 2.38, 1.48, new THREE.MeshStandardMaterial({ color: 0x1d2028, roughness: 0.55 }), 10.05, 1.19, -9.5);
+  addBox(cam3Group, 0.04, 1.05, 0.42, glassMat, 9.97, 1.58, -9.5);
+  addBox(cam3Group, 0.06, 0.07, 1.05, metalMat, 9.95, 1.08, -9.5);
+  addBox(cam3Group, 0.72, 0.02, 1.25, new THREE.MeshStandardMaterial({ color: 0x181a22, roughness: 0.95 }), 9.45, 0.01, -9.5);
+  const exitSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.86, 0.30),
+    new THREE.MeshBasicMaterial({ map: getLabelTex('ENTRADA', 'ENTRADA', '#0c2414', '#4dff88', 40) })
+  );
+  exitSign.position.set(10.02, 2.68, -9.5);
+  exitSign.rotation.y = -Math.PI / 2;
+  cam3Group.add(exitSign);
+  const cam3Light = new THREE.PointLight(0xc8ffe0, 2.0, 11.5, 1.5);
+  cam3Light.position.set(8.2, 2.75, -9.5);
+  cam3Group.add(cam3Light);
+
   // --- CAM 4A: Pasillo Entrada Este (X: 3.5..6.5, Z: -9..-3.5) ---
   const cam4aGroup = new THREE.Group();
   scene.add(cam4aGroup);
   addBox(cam4aGroup, 0.2, 3.25, 5.5, wallMat, 3.5, 1.625, -6.25);
-  addBox(cam4aGroup, 0.2, 3.25, 5.5, wallMat, 6.5, 1.625, -6.25);
-  // Puerta de salida a la calle al fondo
-  addBox(cam4aGroup, 1.65, 2.40, 0.14, metalMat, 5.0, 1.20, -8.85);
-  const exitSign = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.75, 0.28),
-    new THREE.MeshBasicMaterial({ map: getLabelTex('ENTRADA', 'ENTRADA', '#0c2414', '#4dff88', 40) })
+  addBox(cam4aGroup, 0.2, 3.25, 4.0, wallMat, 6.5, 1.625, -5.5);
+  const hallPoster = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.74, 0.96),
+    new THREE.MeshStandardMaterial({ map: getPosterRatTex(), roughness: 0.8 })
   );
-  exitSign.position.set(5.0, 2.65, -8.76);
-  cam4aGroup.add(exitSign);
+  hallPoster.position.set(6.38, 1.72, -5.4);
+  hallPoster.rotation.y = -Math.PI / 2;
+  cam4aGroup.add(hallPoster);
   const cam4aLight = new THREE.PointLight(0xd8e2ff, 3.6, 11.5, 1.5);
   cam4aLight.position.set(5.0, 2.85, -6.4);
   cam4aGroup.add(cam4aLight);
@@ -907,6 +929,7 @@ export function createLokalScene() {
     'CAM 1C': makeCam([-6.5, 2.55, -9.4], [-9.3, 1.15, -12.8]),
     'CAM 2A': makeCam([-5.0, 2.65, -3.8], [-5.0, 1.1, -8.2]),
     'CAM 2B': makeCam([-6.0, 2.58, -3.1], [-4.8, 1.05, 0.3]),
+    'CAM 3': makeCam([5.1, 2.65, -9.5], [10.0, 1.32, -9.5]),
     'CAM 4A': makeCam([5.0, 2.65, -3.8], [5.0, 1.1, -8.2]),
     'CAM 4B': makeCam([6.0, 2.58, -3.1], [4.8, 1.05, 0.3])
   };
@@ -941,6 +964,7 @@ export function createLokalScene() {
     chica: {
       'CAM 1A': { x: 1.75, z: -22.0, ry: -0.78 },
       'CAM 1B': { x: 1.35, z: -12.8, ry: 0.55 },
+      'CAM 3': { x: 8.65, z: -9.85, ry: -Math.PI / 2 - 0.15 },
       'CAM 4A': { x: 5.25, z: -6.6, ry: -0.12 },
       'CAM 4B': { x: 4.75, z: -0.75, ry: 2.45 },
       'RIGHT_DOOR': { x: 3.58, z: -1.58, ry: -Math.PI / 2 }
@@ -948,6 +972,7 @@ export function createLokalScene() {
     freddy: {
       'CAM 1A': { x: 0.15, z: -22.25, ry: -0.58 },
       'CAM 1B': { x: 0.25, z: -15.6, ry: 0.45 },
+      'CAM 3': { x: 8.45, z: -9.05, ry: -Math.PI / 2 + 0.18 },
       'CAM 4A': { x: 4.60, z: -7.4, ry: 0.18 },
       'CAM 4B': { x: 4.18, z: -1.55, ry: 2.15 }
     }
@@ -1018,6 +1043,7 @@ export function createLokalScene() {
     vipLight.intensity = inCctv ? 1.7 : 0;
     westHallLight.intensity = inCctv ? 1.5 : 0;
     fridgeLight.intensity = inCctv ? 1.8 : 0;
+    cam3Light.intensity = inCctv ? 2.0 : 0;
     cam4aLight.intensity = inCctv ? 1.5 : 0;
     eastLight.intensity = inCctv ? 1.8 : 0;
     if (!isOutage && !breakersTripped) {
@@ -1115,18 +1141,24 @@ export function createLokalScene() {
     rightCurtain.position.x = -8.15 + openFrac * 0.88;
     rightCurtain.scale.x = 1 - openFrac * 0.45;
 
-    // Barrido automatico suave en las 7 camaras CCTV + linterna activa
+    // Barrido automatico suave en las camaras CCTV + linterna activa
     const sweep = Math.sin(time * 0.55) * 0.85;
     const activeCamId = state.currentCam || 'CAM 1A';
     for (const camId of Object.keys(cameras)) {
       const c = cameras[camId];
       const bt = c.userData.baseTarget;
-      const sx = camId === 'CAM 2A' || camId === 'CAM 4A' ? sweep * 0.35 : sweep;
-      const tx = bt.x + sx;
-      c.lookAt(tx, bt.y, bt.z);
+      let tx = bt.x;
+      let tz = bt.z;
+      if (camId === 'CAM 3') {
+        tz = bt.z + sweep * 0.45;
+      } else {
+        const sx = camId === 'CAM 2A' || camId === 'CAM 4A' ? sweep * 0.35 : sweep;
+        tx = bt.x + sx;
+      }
+      c.lookAt(tx, bt.y, tz);
       if (camLightOn && camId === activeCamId) {
         camFlashlight.position.copy(c.position);
-        camFlashlight.target.position.set(tx, bt.y, bt.z);
+        camFlashlight.target.position.set(tx, bt.y, tz);
         camFlashlight.target.updateMatrixWorld();
       }
     }
