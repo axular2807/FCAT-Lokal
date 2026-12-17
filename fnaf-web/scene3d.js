@@ -381,6 +381,166 @@ export function createLokalScene() {
   can.position.set(0.84, 1.005, -1.25);
   officeGroup.add(can);
 
+  // Telefono movil de Kebab Lokal sobre el escritorio
+  const phoneGroup = new THREE.Group();
+  phoneGroup.position.set(0.74, 0.905, -1.10);
+  phoneGroup.rotation.y = -0.25;
+  officeGroup.add(phoneGroup);
+  addBox(phoneGroup, 0.13, 0.018, 0.24, new THREE.MeshStandardMaterial({ color: 0x15171e, roughness: 0.45 }), 0, 0.01, 0);
+  const phoneScreenMat = new THREE.MeshStandardMaterial({
+    color: 0x16241d,
+    emissive: 0x28ff68,
+    emissiveIntensity: 0.08,
+    roughness: 0.25
+  });
+  const phoneScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.19), phoneScreenMat);
+  phoneScreen.rotation.x = -Math.PI / 2;
+  phoneScreen.position.set(0, 0.02, 0);
+  phoneGroup.add(phoneScreen);
+
+  // Objetos progresivos desbloqueables sobre el escritorio (1 por noche superada)
+  const deskUnlocks = {};
+
+  // Noche 1 superada -> Cenicero metalico con ceniza y colilla decorativa
+  const ashtrayGroup = new THREE.Group();
+  ashtrayGroup.position.set(-0.92, 0.90, -1.16);
+  ashtrayGroup.visible = false;
+  officeGroup.add(ashtrayGroup);
+  const ashMetal = new THREE.MeshStandardMaterial({ color: 0x5c6270, metalness: 0.72, roughness: 0.3 });
+  const ashRim = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.12, 0.05, 16), ashMetal);
+  ashRim.position.y = 0.025;
+  ashtrayGroup.add(ashRim);
+  const ashPit = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.085, 0.085, 0.012, 16),
+    new THREE.MeshStandardMaterial({ color: 0x2a2b30, roughness: 0.95 })
+  );
+  ashPit.position.y = 0.048;
+  ashtrayGroup.add(ashPit);
+  deskUnlocks.ashtray = ashtrayGroup;
+
+  // Noche 2 superada -> Nintendo Switch con Joy-Con azul/rojo
+  const nintendoGroup = new THREE.Group();
+  nintendoGroup.position.set(0.86, 0.96, -1.52);
+  nintendoGroup.rotation.set(-0.18, -0.32, 0);
+  nintendoGroup.visible = false;
+  officeGroup.add(nintendoGroup);
+  addBox(nintendoGroup, 0.25, 0.14, 0.025, new THREE.MeshStandardMaterial({ color: 0x16181e, roughness: 0.5 }), 0, 0, 0);
+  addBox(nintendoGroup, 0.055, 0.14, 0.027, new THREE.MeshStandardMaterial({ color: 0x18a8ff, roughness: 0.4 }), -0.15, 0, 0);
+  addBox(nintendoGroup, 0.055, 0.14, 0.027, new THREE.MeshStandardMaterial({ color: 0xff3848, roughness: 0.4 }), 0.15, 0, 0);
+  const nintendoScr = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.21, 0.115),
+    new THREE.MeshStandardMaterial({ color: 0x142636, emissive: 0x22a8ee, emissiveIntensity: 0.9 })
+  );
+  nintendoScr.position.set(0, 0, 0.014);
+  nintendoGroup.add(nintendoScr);
+  deskUnlocks.nintendo = nintendoGroup;
+
+  // Noche 3 superada -> Soporte + Auriculares gaming RGB
+  const headsetGroup = new THREE.Group();
+  headsetGroup.position.set(-1.04, 0.90, -1.55);
+  headsetGroup.rotation.y = 0.35;
+  headsetGroup.visible = false;
+  officeGroup.add(headsetGroup);
+  addBox(headsetGroup, 0.16, 0.025, 0.14, metalMat, 0, 0.012, 0);
+  addBox(headsetGroup, 0.03, 0.32, 0.03, metalMat, 0, 0.17, 0);
+  const bandMat = new THREE.MeshStandardMaterial({ color: 0x1c1e26, roughness: 0.5 });
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.018, 8, 18, Math.PI), bandMat);
+  band.position.set(0, 0.25, 0);
+  headsetGroup.add(band);
+  const rgbMat = new THREE.MeshStandardMaterial({ color: 0x38ffaa, emissive: 0x24e08a, emissiveIntensity: 1.4 });
+  for (const sx of [-0.11, 0.11]) {
+    addBox(headsetGroup, 0.045, 0.09, 0.075, bandMat, sx, 0.19, 0);
+    addBox(headsetGroup, 0.012, 0.06, 0.05, rgbMat, sx + (sx > 0 ? 0.024 : -0.024), 0.19, 0);
+  }
+  deskUnlocks.headset = headsetGroup;
+
+  // Noche 4 superada -> Trofeo Mini-Balon del futbolin
+  const miniBallGroup = new THREE.Group();
+  miniBallGroup.position.set(0.04, 0.90, -1.66);
+  miniBallGroup.visible = false;
+  officeGroup.add(miniBallGroup);
+  addBox(miniBallGroup, 0.14, 0.05, 0.14, metalMat, 0, 0.025, 0);
+  const ball = new THREE.Mesh(
+    new THREE.SphereGeometry(0.07, 14, 14),
+    new THREE.MeshStandardMaterial({ color: 0xf4f4f8, roughness: 0.4 })
+  );
+  ball.position.y = 0.12;
+  miniBallGroup.add(ball);
+  deskUnlocks.miniBall = miniBallGroup;
+
+  // Noche 5 superada -> Estrella / Copa Dorada de Lokal Andoni
+  const goldTrophyGroup = new THREE.Group();
+  goldTrophyGroup.position.set(-0.45, 0.90, -1.68);
+  goldTrophyGroup.visible = false;
+  officeGroup.add(goldTrophyGroup);
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: 0xffd740,
+    emissive: 0x9e720a,
+    emissiveIntensity: 0.55,
+    metalness: 0.85,
+    roughness: 0.22
+  });
+  addBox(goldTrophyGroup, 0.16, 0.06, 0.16, new THREE.MeshStandardMaterial({ color: 0x1a1510, roughness: 0.6 }), 0, 0.03, 0);
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, 0.12, 12), goldMat);
+  stem.position.y = 0.11;
+  goldTrophyGroup.add(stem);
+  const starCore = new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), goldMat);
+  starCore.position.y = 0.24;
+  goldTrophyGroup.add(starCore);
+  deskUnlocks.goldTrophy = goldTrophyGroup;
+
+  // Cuadro de Plomos en pared trasera (girarse 180 grados para subir interruptor)
+  const breakerGroup = new THREE.Group();
+  breakerGroup.position.set(0, 1.52, 2.04);
+  breakerGroup.rotation.y = Math.PI;
+  officeGroup.add(breakerGroup);
+
+  addBox(breakerGroup, 0.72, 0.92, 0.14, metalMat, 0, 0, 0);
+  addBox(breakerGroup, 0.60, 0.76, 0.03, new THREE.MeshStandardMaterial({ color: 0x1e222b, roughness: 0.75 }), 0, -0.02, 0.075);
+
+  const breakerLabel = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.54, 0.15),
+    new THREE.MeshBasicMaterial({ map: getLabelTex('BREAKER_LBL', '⚡ PLOMOS', '#14171f', '#ffd84d', 42) })
+  );
+  breakerLabel.position.set(0, 0.30, 0.095);
+  breakerGroup.add(breakerLabel);
+
+  const breakerLedMat = new THREE.MeshStandardMaterial({
+    color: 0x22ee66,
+    emissive: 0x22ee66,
+    emissiveIntensity: 1.4
+  });
+  const breakerLed = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 10), breakerLedMat);
+  breakerLed.position.set(0.20, 0.14, 0.095);
+  breakerGroup.add(breakerLed);
+
+  const breakerLeverGroup = new THREE.Group();
+  breakerLeverGroup.position.set(0, -0.06, 0.09);
+  breakerLeverGroup.rotation.x = -0.45; // -0.45 = arriba (ON), 0.58 = saltado (OFF)
+  breakerGroup.add(breakerLeverGroup);
+  addBox(breakerLeverGroup, 0.10, 0.24, 0.06, new THREE.MeshStandardMaterial({ color: 0x454a56, metalness: 0.7, roughness: 0.35 }), 0, 0.10, 0.03);
+  addBox(breakerLeverGroup, 0.24, 0.07, 0.08, new THREE.MeshStandardMaterial({ color: 0xd93030, emissive: 0x440808, emissiveIntensity: 0.6 }), 0, 0.22, 0.05);
+
+  const breakerHit = new THREE.Mesh(
+    new THREE.BoxGeometry(0.95, 1.05, 0.45),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+  );
+  breakerHit.position.set(0, 0, 0.14);
+  breakerHit.userData.action = 'breakerSwitch';
+  breakerGroup.add(breakerHit);
+  interactables.push(breakerHit);
+
+  // Silueta fantasma no letal para alucinaciones de paranoia
+  const phantomGroup = new THREE.Group();
+  phantomGroup.visible = false;
+  officeGroup.add(phantomGroup);
+  const phantomDarkMat = new THREE.MeshStandardMaterial({ color: 0x0b0c12, roughness: 0.9, transparent: true, opacity: 0.78 });
+  addBox(phantomGroup, 0.44, 0.78, 0.24, phantomDarkMat, 0, 1.12, 0);
+  addBox(phantomGroup, 0.28, 0.30, 0.26, phantomDarkMat, 0, 1.66, 0);
+  const phantomEyeMat = new THREE.MeshBasicMaterial({ color: 0xffd8d8 });
+  addBox(phantomGroup, 0.05, 0.03, 0.03, phantomEyeMat, -0.06, 1.69, 0.14);
+  addBox(phantomGroup, 0.05, 0.03, 0.03, phantomEyeMat, 0.06, 1.69, 0.14);
+
   // Paredes laterales de oficina con puerta (Z: -1.1..0.3) y ventana (Z: -1.95..-1.25)
   function buildSideWall(side) {
     const x = side === 'left' ? -3.1 : 3.1;
@@ -799,10 +959,59 @@ export function createLokalScene() {
     const isOutage = state.mode === 'POWER_OUTAGE';
     const inCctv = !!state.inCctv;
     const camLightOn = inCctv && !isOutage && !!state.camLightOn;
+    const breakersTripped = !isOutage && !!state.breakersTripped;
+
+    // Objetos desbloqueados en escritorio segun noches superadas
+    const nightsBeat = Math.max(0, (state.unlockedNight || 1) - 1);
+    deskUnlocks.ashtray.visible = nightsBeat >= 1;
+    deskUnlocks.nintendo.visible = nightsBeat >= 2;
+    deskUnlocks.headset.visible = nightsBeat >= 3;
+    deskUnlocks.miniBall.visible = nightsBeat >= 4;
+    deskUnlocks.goldTrophy.visible = nightsBeat >= 5;
+    if (deskUnlocks.goldTrophy.visible) {
+      deskUnlocks.goldTrophy.rotation.y = time * 0.9;
+    }
+
+    // Telefono 3D Kebab Lokal parpadea y vibra durante llamada
+    if (!isOutage && state.kebabCallActive) {
+      phoneScreenMat.emissiveIntensity = 1.4 + Math.sin(time * 18) * 0.8;
+      phoneGroup.position.x = 0.74 + Math.sin(time * 55) * 0.008;
+    } else {
+      phoneScreenMat.emissiveIntensity = isOutage ? 0 : 0.08;
+      phoneGroup.position.x = 0.74;
+    }
+
+    // Cuadro de plomos trasero (palanca y LED)
+    if (isOutage) {
+      breakerLedMat.emissiveIntensity = 0;
+      breakerLeverGroup.rotation.x = 0.58;
+    } else if (breakersTripped) {
+      const blinkRed = Math.sin(time * 14) > 0;
+      breakerLedMat.color.setHex(0xff2222);
+      breakerLedMat.emissive.setHex(0xff2222);
+      breakerLedMat.emissiveIntensity = blinkRed ? 1.8 : 0.25;
+      breakerLeverGroup.rotation.x = 0.58;
+    } else {
+      breakerLedMat.color.setHex(0x22ee66);
+      breakerLedMat.emissive.setHex(0x22ee66);
+      breakerLedMat.emissiveIntensity = 1.4;
+      breakerLeverGroup.rotation.x = -0.45;
+    }
 
     // Luces por modo de vista (en oficina los pasillos no reciben luz de las salas CCTV)
-    hemi.intensity = isOutage ? 0.06 : inCctv ? (camLightOn ? 0.58 : 0.42) : 0.34;
-    officeLight.intensity = isOutage ? 0 : 4.5;
+    hemi.intensity = isOutage ? 0.06 : inCctv ? (camLightOn ? 0.58 : 0.42) : breakersTripped ? 0.20 : 0.34;
+    if (isOutage) {
+      officeLight.intensity = 0;
+    } else if (breakersTripped) {
+      officeLight.color.setHex(0xff3344);
+      officeLight.intensity = 1.2 + Math.sin(time * 9) * 0.35;
+    } else {
+      officeLight.color.setHex(0xeef3ff);
+      officeLight.intensity = 4.5;
+    }
+    purpleLedMat.emissiveIntensity = isOutage ? 0 : breakersTripped ? 0.18 : 2.2;
+    cyanLedMat.emissiveIntensity = isOutage ? 0 : breakersTripped ? 0.14 : 2.0;
+
     tvBlueLight.intensity = inCctv ? 2.2 : 0;
     consoleGreenLight.intensity = inCctv ? 1.4 : 0;
     cam1bLight.intensity = inCctv ? 1.6 : 0;
@@ -811,8 +1020,25 @@ export function createLokalScene() {
     fridgeLight.intensity = inCctv ? 1.8 : 0;
     cam4aLight.intensity = inCctv ? 1.5 : 0;
     eastLight.intensity = inCctv ? 1.8 : 0;
-    if (!isOutage) {
+    if (!isOutage && !breakersTripped) {
       fanBlades.rotation.z = -time * 18;
+    }
+
+    // Silueta fantasma de paranoia (alucinacion visual no letal)
+    if (!inCctv && !isOutage && state.paranoiaPhantom) {
+      phantomGroup.visible = Math.sin(time * 36) > -0.4;
+      if (state.paranoiaPhantom === 'left') {
+        phantomGroup.position.set(-2.35, 0, -1.15);
+        phantomGroup.rotation.y = 0.55;
+      } else if (state.paranoiaPhantom === 'right') {
+        phantomGroup.position.set(2.35, 0, -1.15);
+        phantomGroup.rotation.y = -0.55;
+      } else {
+        phantomGroup.position.set(0, 0, -0.75);
+        phantomGroup.rotation.y = 0;
+      }
+    } else {
+      phantomGroup.visible = false;
     }
 
     // Stock de 5 chocolates sobre el escritorio

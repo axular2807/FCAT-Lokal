@@ -69,6 +69,22 @@
     this.restockTimer = 0;
     this.fellAsleep = false;
 
+    // Plomos, llamada Kebab Lokal y paranoia
+    this.lookingBack = false;
+    this.breakersTripped = false;
+    this.breakerTripsCount = 0;
+    this.breakerNextCheckTimer = 50;
+    this.autoTurnBackTimer = 0;
+    this.kebabCallActive = false;
+    this.kebabCallDuration = 0;
+    this.kebabNextCallTimer = 35;
+    this.paranoiaLevel = 0;
+    this.paranoiaEventTimer = 5.0;
+    this.paranoiaFlashTimer = 0;
+    this.paranoiaFlashText = '';
+    this.paranoiaPhantomTimer = 0;
+    this.paranoiaPhantomSide = null;
+
     // Susto en ventana al alumbrar por primera vez
     this.bonnieWindowScared = false;
     this.chicaWindowScared = false;
@@ -142,6 +158,7 @@
       screenGameover: document.getElementById('screen-gameover'),
 
       unlockedInfo: document.getElementById('unlocked-info'),
+      menuStarBadge: document.getElementById('menu-star-badge'),
       btnStart: document.getElementById('btn-start-game'),
       btnShowModels: document.getElementById('btn-show-models'),
       configModal: document.getElementById('config-modal'),
@@ -188,9 +205,14 @@
       hudChoco: document.getElementById('hud-choco'),
       btnUseChoco: document.getElementById('btn-use-choco'),
       btnMonitorToggle: document.getElementById('btn-monitor-toggle'),
+      btnTurnAround: document.getElementById('btn-turn-around'),
       restockBanner: document.getElementById('restock-banner'),
       restockText: document.getElementById('restock-text'),
       restockFill: document.getElementById('restock-fill'),
+      kebabCallBanner: document.getElementById('kebab-call-banner'),
+      btnHangupCall: document.getElementById('btn-hangup-call'),
+      breakerBanner: document.getElementById('breaker-banner'),
+      breakerBannerText: document.getElementById('breaker-banner-text'),
       hallucinationFlash: document.getElementById('hallucination-flash'),
 
       cctvCamTitle: document.getElementById('cctv-cam-title'),
@@ -443,6 +465,22 @@
       });
     }
 
+    if (this.dom.btnHangupCall) {
+      this.dom.btnHangupCall.addEventListener('click', function () {
+        self.audio.init();
+        self._hangupKebabCall();
+      });
+    }
+
+    if (this.dom.btnTurnAround) {
+      this.dom.btnTurnAround.addEventListener('click', function () {
+        self.audio.init();
+        if (self.state === STATES.PLAYING && !self.monitorOpen) {
+          self._toggleLookBack();
+        }
+      });
+    }
+
     // Botones del minimapa CCTV
     for (var c = 0; c < this.camButtons.length; c++) {
       this.camButtons[c].addEventListener('click', function () {
@@ -526,7 +564,7 @@
         if (e.changedTouches && e.changedTouches.length > 0) {
           var t = e.changedTouches[0];
           var handled = self._handleOfficeTap(t.clientX, t.clientY);
-          if (!handled) {
+          if (!handled && !self.lookingBack) {
             var rect = self.canvas.getBoundingClientRect();
             if (rect.width > 0) {
               var normX = (t.clientX - rect.left) / rect.width;
@@ -568,6 +606,11 @@
         self._startChocoRestock();
       } else if (e.code === 'KeyL' && self.monitorOpen) {
         self._toggleCamLight();
+      } else if (e.code === 'KeyC' && self.kebabCallActive) {
+        self._hangupKebabCall();
+      } else if ((e.code === 'KeyS' || e.code === 'ArrowDown') && !self.monitorOpen) {
+        e.preventDefault();
+        self._toggleLookBack();
       } else if (e.code === 'KeyM') {
         self.audio.toggleMute();
         self._updateMuteButtons();
@@ -599,6 +642,13 @@
         return true;
       } else if (hit === 'freddyNose') {
         this.audio.playNoseHonk();
+        return true;
+      } else if (hit === 'breakerSwitch') {
+        if (this.breakersTripped) {
+          this._fixBreakers();
+        } else {
+          this.audio.playLightSwitch();
+        }
         return true;
       }
       return false;
@@ -785,6 +835,9 @@
     this.dom.unlockedInfo.textContent = this.unlockedNight >= 6
       ? 'Progreso: ¡Todas las noches completadas! (5 / 5 ★)'
       : 'Progreso desbloqueado: Noche ' + this.unlockedNight + ' / 5';
+    if (this.dom.menuStarBadge) {
+      this.dom.menuStarBadge.classList.toggle('hidden', this.unlockedNight < 6);
+    }
     this._updateMuteButtons();
   };
 
@@ -882,6 +935,20 @@
     this.fellAsleep = false;
     this.sugar = 0;
     this.sugarOverdose = false;
+    this.lookingBack = false;
+    this.breakersTripped = false;
+    this.breakerTripsCount = 0;
+    this.breakerNextCheckTimer = 46 + Math.random() * 28;
+    this.autoTurnBackTimer = 0;
+    this.kebabCallActive = false;
+    this.kebabCallDuration = 0;
+    this.kebabNextCallTimer = 30 + Math.random() * 22;
+    this.paranoiaLevel = 0;
+    this.paranoiaEventTimer = 5.0;
+    this.paranoiaFlashTimer = 0;
+    this.paranoiaFlashText = '';
+    this.paranoiaPhantomTimer = 0;
+    this.paranoiaPhantomSide = null;
     if (typeof this.renderer.resetSmoke === 'function') {
       this.renderer.resetSmoke();
     } else {
@@ -935,9 +1002,72 @@
     this.audio.playSugarCrash();
     this.monitorOpen = false;
     this.camLightOn = false;
+    this.lookingBack = false;
+    this.breakersTripped = false;
+    this.kebabCallActive = false;
     this.leftLightOn = false;
     this.rightLightOn = false;
     this._triggerGameOver();
+  };
+
+  GameEngine.prototype._toggleLookBack = function () {
+    if (this.state !== STATES.PLAYING || this.monitorOpen) return;
+    this.lookingBack = !this.lookingBack;
+    this.autoTurnBackTimer = 0;
+    if (this.lookingBack && this.restocking) {
+      this.restocking = false;
+      this.restockTimer = 0;
+    }
+    this._updateHUD();
+    this._updateCanvasCursor();
+  };
+
+  GameEngine.prototype._tripBreakers = function () {
+    if (this.state !== STATES.PLAYING || this.breakersTripped) return;
+    this.breakersTripped = true;
+    this.breakerTripsCount += 1;
+    if (this.monitorOpen) {
+      this.monitorOpen = false;
+      this.camLightOn = false;
+      this.audio.setCameraStatic(false);
+      this.audio.setAmbientDuck(false);
+      this.dom.cctvOverlay.classList.add('hidden');
+      this.dom.btnMonitorToggle.textContent = '▲ ABRIR MONITOR [ESPACIO]';
+    }
+    this.leftLightOn = false;
+    this.rightLightOn = false;
+    this.audio.setLightHum(false);
+    this.audio.playBreakerTrip();
+    this._recomputeUsage();
+    this._updateHUD();
+    this._updateCanvasCursor();
+  };
+
+  GameEngine.prototype._fixBreakers = function () {
+    if (this.state !== STATES.PLAYING || !this.breakersTripped) return;
+    this.breakersTripped = false;
+    this.audio.playBreakerFlip();
+    this.autoTurnBackTimer = 0.38;
+    this._recomputeUsage();
+    this._updateHUD();
+  };
+
+  GameEngine.prototype._startKebabCall = function () {
+    if (this.state !== STATES.PLAYING || this.kebabCallActive) return;
+    this.kebabCallActive = true;
+    this.kebabCallDuration = 0;
+    this.audio.startPhoneRing();
+    this._updateHUD();
+  };
+
+  GameEngine.prototype._hangupKebabCall = function () {
+    if (!this.kebabCallActive) return;
+    this.kebabCallActive = false;
+    this.kebabCallDuration = 0;
+    this.kebabNextCallTimer = 48 + Math.random() * 30;
+    this.audio.stopPhoneRing();
+    this.audio.playHangup();
+    this._updateHUD();
   };
 
   GameEngine.prototype._startChocoRestock = function () {
@@ -950,6 +1080,10 @@
   };
 
   GameEngine.prototype._toggleDoor = function (side) {
+    if (this.breakersTripped) {
+      this.audio.playButtonError();
+      return;
+    }
     if (side === 'left') {
       if (this.jamLeft) {
         this.audio.playButtonError();
@@ -969,6 +1103,10 @@
   };
 
   GameEngine.prototype._toggleLight = function (side) {
+    if (this.breakersTripped) {
+      this.audio.playButtonError();
+      return;
+    }
     if (side === 'left') {
       if (this.jamLeft) {
         this.audio.playButtonError();
@@ -1011,6 +1149,13 @@
   };
 
   GameEngine.prototype._toggleMonitor = function () {
+    if (!this.monitorOpen && this.breakersTripped) {
+      this.audio.playButtonError();
+      return;
+    }
+    if (!this.monitorOpen && this.lookingBack) {
+      this.lookingBack = false;
+    }
     this.monitorOpen = !this.monitorOpen;
     this.audio.playMonitorToggle(this.monitorOpen);
 
@@ -1094,7 +1239,9 @@
       leftLightOn: this.leftLightOn,
       rightLightOn: this.rightLightOn,
       monitorOpen: this.monitorOpen,
-      currentCam: this.currentCam
+      currentCam: this.currentCam,
+      breakersTripped: this.breakersTripped,
+      noiseAlert: this.kebabCallActive && this.kebabCallDuration > 2.2
     };
   };
 
@@ -1109,6 +1256,9 @@
     this.rightLightOn = false;
     this.monitorOpen = false;
     this.camLightOn = false;
+    this.lookingBack = false;
+    this.breakersTripped = false;
+    this.kebabCallActive = false;
     this.usageBars = 0;
 
     this.outagePhase = 0;
@@ -1121,6 +1271,9 @@
     this.audio.stopAllLoops();
     this.monitorOpen = false;
     this.camLightOn = false;
+    this.lookingBack = false;
+    this.breakersTripped = false;
+    this.kebabCallActive = false;
     this.leftLightOn = false;
     this.rightLightOn = false;
     this.jumpscareBy = animatronicId || 'freddy';
@@ -1133,6 +1286,9 @@
   GameEngine.prototype._triggerNightWin = function () {
     this.audio.stopAllLoops();
     this.audio.playSixAMChime();
+    this.lookingBack = false;
+    this.breakersTripped = false;
+    this.kebabCallActive = false;
 
     var newlyUnlocked = 0;
     if (!this.isCustomNight && this.selectedNight >= this.unlockedNight && this.unlockedNight <= 5) {
@@ -1141,14 +1297,24 @@
       newlyUnlocked = this.unlockedNight;
     }
 
+    var deskRewards = {
+      2: 'Cenicero en el escritorio',
+      3: 'Nintendo en el escritorio',
+      4: 'Auriculares RGB en el escritorio',
+      5: 'Mini-balón en el escritorio',
+      6: 'Trofeo Dorado y ★ en el Menú'
+    };
+
     this.winTimer = 0;
     this.dom.winClock.textContent = '5:59 AM';
     if (this.isCustomNight) {
       this.dom.winSubtitle.textContent = '¡CHOCOLATE A SALVO — PERSONALIZADA!';
     } else if (newlyUnlocked >= 2 && newlyUnlocked <= 5) {
-      this.dom.winSubtitle.textContent = '¡SALVASTE EL CHOCOLATE — NOCHE ' + newlyUnlocked + ' DESBLOQUEADA!';
+      this.dom.winSubtitle.textContent =
+        '¡NOCHE ' + newlyUnlocked + ' DESBLOQUEADA! · Nuevo: ' + deskRewards[newlyUnlocked];
     } else if (newlyUnlocked === 6) {
-      this.dom.winSubtitle.textContent = '¡CAMPEÓN DE LOKAL ANDONI — 5 NOCHES COMPLETADAS!';
+      this.dom.winSubtitle.textContent =
+        '¡5 NOCHES COMPLETADAS! · Desbloqueado: ' + deskRewards[6];
     } else {
       this.dom.winSubtitle.textContent = '¡SALVASTE EL CHOCOLATE — NOCHE ' + this.selectedNight + '!';
     }
@@ -1262,7 +1428,16 @@
     }
 
     // 3. PANEO HORIZONTAL EN OFICINA (bordes del raton, flechas o toque en movil)
-    if (!this.monitorOpen) {
+    if (this.autoTurnBackTimer > 0) {
+      this.autoTurnBackTimer -= dt;
+      if (this.autoTurnBackTimer <= 0) {
+        this.autoTurnBackTimer = 0;
+        this.lookingBack = false;
+        this._updateCanvasCursor();
+      }
+    }
+
+    if (!this.monitorOpen && !this.lookingBack) {
       var panMax = this.renderer.getPanMax();
       var panSpeed = 0;
 
@@ -1333,6 +1508,64 @@
       return;
     }
     this.sugar = Math.max(0, this.sugar - SUGAR_DECAY_PER_SEC * scaledDt);
+
+    // 4C. PLOMOS ALEATORIOS, LLAMADA KEBAB LOKAL Y PARANOIA DE BAJA VIGILIA
+    if (!this.breakersTripped && !this.kebabCallActive) {
+      var maxTrips = this.isCustomNight ? 3 : this.selectedNight === 1 ? 1 : this.selectedNight <= 3 ? 2 : 3;
+      if (this.breakerTripsCount < maxTrips) {
+        this.breakerNextCheckTimer -= scaledDt;
+        if (this.breakerNextCheckTimer <= 0) {
+          var tripChance = this.selectedNight === 1 && !this.isCustomNight ? 0.6 : 0.78;
+          if (Math.random() < tripChance) {
+            this._tripBreakers();
+          }
+          this.breakerNextCheckTimer = 72 + Math.random() * 34;
+        }
+      }
+    }
+
+    if (this.kebabCallActive) {
+      this.kebabCallDuration += dt;
+      if (this.kebabCallDuration >= 15.0) {
+        this.kebabCallActive = false;
+        this.kebabCallDuration = 0;
+        this.kebabNextCallTimer = 52 + Math.random() * 28;
+        this.audio.stopPhoneRing();
+      }
+    } else if (!this.breakersTripped) {
+      this.kebabNextCallTimer -= scaledDt;
+      if (this.kebabNextCallTimer <= 0) {
+        this._startKebabCall();
+      }
+    }
+
+    this.paranoiaLevel = this.awake < 55 ? (55 - this.awake) / 55 : 0;
+    if (this.paranoiaFlashTimer > 0) {
+      this.paranoiaFlashTimer = Math.max(0, this.paranoiaFlashTimer - dt);
+    }
+    if (this.paranoiaPhantomTimer > 0) {
+      this.paranoiaPhantomTimer = Math.max(0, this.paranoiaPhantomTimer - dt);
+      if (this.paranoiaPhantomTimer <= 0) {
+        this.paranoiaPhantomSide = null;
+      }
+    }
+    if (this.paranoiaLevel > 0.05) {
+      this.paranoiaEventTimer -= dt;
+      if (this.paranoiaEventTimer <= 0) {
+        var halluMsgs = ['¿ESTÁN AHÍ?', 'NO TE DUERMAS', 'DETRÁS DE TI', 'VIENEN A POR TI', 'ALGUIEN ENTRA'];
+        this.paranoiaFlashText = halluMsgs[Math.floor(Math.random() * halluMsgs.length)];
+        this.paranoiaFlashTimer = 0.55 + Math.random() * 0.35;
+        this.audio.playParanoiaWhisper();
+        if (this.awake < 42 && !this.monitorOpen && !this.lookingBack && Math.random() < 0.65) {
+          var sides = ['left', 'right', 'center'];
+          this.paranoiaPhantomSide = sides[Math.floor(Math.random() * sides.length)];
+          this.paranoiaPhantomTimer = 0.60 + Math.random() * 0.35;
+        }
+        this.paranoiaEventTimer = 4.0 + (1 - this.paranoiaLevel) * 6.5 + Math.random() * 3.0;
+      }
+    } else {
+      this.paranoiaEventTimer = Math.min(this.paranoiaEventTimer, 4.5);
+    }
 
     // 5. ACTUALIZACION DE IA
     var aiResult = this.ai.update(scaledDt, this._buildGameStateSnapshot());
@@ -1433,6 +1666,31 @@
       this.dom.btnCamLight.textContent = camLit ? '🔦 Linterna: ON [L]' : '🔦 Linterna [L]';
     }
 
+    if (this.dom.kebabCallBanner) {
+      this.dom.kebabCallBanner.classList.toggle('hidden', this.state !== STATES.PLAYING || !this.kebabCallActive);
+    }
+
+    if (this.dom.breakerBanner) {
+      this.dom.breakerBanner.classList.toggle('hidden', this.state !== STATES.PLAYING || !this.breakersTripped);
+      if (this.breakersTripped && this.dom.breakerBannerText) {
+        this.dom.breakerBannerText.textContent = this.lookingBack
+          ? '⚡ PULSA EL INTERRUPTOR EN LA PARED PARA SUBIR LOS PLOMOS'
+          : '⚡ ¡SALTARON LOS PLOMOS! Gírate [S] y sube el interruptor';
+      }
+    }
+
+    if (this.dom.btnTurnAround) {
+      var showTurn = this.state === STATES.PLAYING && !this.monitorOpen;
+      this.dom.btnTurnAround.classList.toggle('hidden', !showTurn);
+      this.dom.btnTurnAround.classList.toggle('alert', this.breakersTripped);
+      this.dom.btnTurnAround.classList.toggle('back', this.lookingBack);
+      this.dom.btnTurnAround.textContent = this.lookingBack
+        ? '↩ Volver al frente [S]'
+        : this.breakersTripped
+          ? '⚡ Girarse a Plomos [S]'
+          : '🔄 Plomos [S]';
+    }
+
     var barEls = this.dom.usageBars.children;
     for (var i = 0; i < barEls.length; i++) {
       var active = i < this.usageBars;
@@ -1530,14 +1788,23 @@
         this.dom.cctvDisrupted.classList.toggle('hidden', !this.camDisrupted);
       }
       if (this.dom.restockBanner) this.dom.restockBanner.classList.add('hidden');
-      if (this.dom.hallucinationFlash) this.dom.hallucinationFlash.classList.add('hidden');
+      if (this.dom.hallucinationFlash) {
+        var showCctvParanoia = this.paranoiaFlashTimer > 0;
+        this.dom.hallucinationFlash.classList.toggle('hidden', !showCctvParanoia);
+        if (showCctvParanoia) {
+          this.dom.hallucinationFlash.textContent = this.paranoiaFlashText || 'NO TE DUERMAS';
+        }
+      }
       this.renderer.renderCameraScene(
         {
           currentCam: this.currentCam,
           camDisrupted: this.camDisrupted,
           camLightOn: this.camLightOn,
+          unlockedNight: this.unlockedNight,
+          kebabCallActive: this.kebabCallActive,
           awake: this.awake,
           sugar: this.sugar,
+          paranoia: this.paranoiaLevel,
           chocoEffect: chocoEffect,
           chocoBurst: chocoBurst
         },
@@ -1562,10 +1829,13 @@
       }
     }
     if (this.dom.hallucinationFlash) {
-      var showHallu = this.state === STATES.PLAYING && this.ai.goldenFreddy.inOffice && Math.random() < 0.24;
-      this.dom.hallucinationFlash.classList.toggle('hidden', !showHallu);
-      if (showHallu) {
+      var showGolden = this.state === STATES.PLAYING && this.ai.goldenFreddy.inOffice && Math.random() < 0.24;
+      var showParanoia = this.state === STATES.PLAYING && this.paranoiaFlashTimer > 0;
+      this.dom.hallucinationFlash.classList.toggle('hidden', !showGolden && !showParanoia);
+      if (showGolden) {
         this.dom.hallucinationFlash.textContent = Math.random() < 0.6 ? 'DAME CHOCOLATE' : "IT'S ME";
+      } else if (showParanoia) {
+        this.dom.hallucinationFlash.textContent = this.paranoiaFlashText || 'NO TE DUERMAS';
       }
     }
 
@@ -1574,6 +1844,10 @@
       {
         mode: this.state,
         panOffset: this.panOffset,
+        lookingBack: this.lookingBack,
+        breakersTripped: this.breakersTripped,
+        kebabCallActive: this.kebabCallActive,
+        unlockedNight: this.unlockedNight,
         leftDoorClosed: this.leftDoorClosed,
         rightDoorClosed: this.rightDoorClosed,
         leftDoorAnim: this.leftDoorAnim,
@@ -1587,6 +1861,8 @@
         goldenFreddyInOffice: this.ai.goldenFreddy.inOffice,
         awake: this.awake,
         sugar: this.sugar,
+        paranoia: this.paranoiaLevel,
+        paranoiaPhantom: this.paranoiaPhantomTimer > 0 ? this.paranoiaPhantomSide : null,
         smokeAnim: this.smokeAnim,
         chocoEffect: chocoEffect,
         chocoBurst: chocoBurst,

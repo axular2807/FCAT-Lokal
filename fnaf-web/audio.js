@@ -25,6 +25,8 @@
     this.ambientNodes = null;
     this.lightNodes = null;
     this.staticNodes = null;
+    this.phoneRingActive = false;
+    this.phoneRingTimer = null;
 
     // Caja de musica
     this.musicBoxTimer = null;
@@ -389,6 +391,7 @@
     this.setLightHum(false);
     this.setCameraStatic(false);
     this.stopMusicBox();
+    this.stopPhoneRing();
   };
 
   // --- EFECTOS PUNTUALES (ONE-SHOTS) ---
@@ -1022,6 +1025,170 @@
     dropGain.connect(this.compressor);
     dropOsc.start(now + 0.54);
     dropOsc.stop(now + 1.54);
+  };
+
+  AudioEngine.prototype.startPhoneRing = function () {
+    if (!this.init() || this.phoneRingActive) return;
+    this.phoneRingActive = true;
+    var self = this;
+
+    function playRingBurst() {
+      if (!self.phoneRingActive || !self.ctx) return;
+      var now = self.ctx.currentTime;
+      var bursts = [0, 0.36];
+      for (var i = 0; i < bursts.length; i++) {
+        var t = now + bursts[i];
+        var oscA = self.ctx.createOscillator();
+        var oscB = self.ctx.createOscillator();
+        oscA.type = 'sine';
+        oscB.type = 'sine';
+        oscA.frequency.setValueAtTime(440, t);
+        oscB.frequency.setValueAtTime(480, t);
+
+        var gain = self.ctx.createGain();
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(0.11, t + 0.015);
+        gain.gain.setValueAtTime(0.11, t + 0.22);
+        gain.gain.exponentialRampToValueAtTime(0.0005, t + 0.27);
+
+        oscA.connect(gain);
+        oscB.connect(gain);
+        gain.connect(self.compressor);
+        oscA.start(t);
+        oscB.start(t);
+        oscA.stop(t + 0.29);
+        oscB.stop(t + 0.29);
+      }
+      self.phoneRingTimer = window.setTimeout(playRingBurst, 1750);
+    }
+
+    playRingBurst();
+  };
+
+  AudioEngine.prototype.stopPhoneRing = function () {
+    this.phoneRingActive = false;
+    if (this.phoneRingTimer !== null) {
+      window.clearTimeout(this.phoneRingTimer);
+      this.phoneRingTimer = null;
+    }
+  };
+
+  AudioEngine.prototype.playHangup = function () {
+    if (!this.init()) return;
+    var now = this.ctx.currentTime;
+    var tones = [[620, 0], [420, 0.085]];
+    for (var i = 0; i < tones.length; i++) {
+      var osc = this.ctx.createOscillator();
+      var g = this.ctx.createGain();
+      var t = now + tones[i][1];
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(tones[i][0], t);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.18, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+      osc.connect(g);
+      g.connect(this.compressor);
+      osc.start(t);
+      osc.stop(t + 0.09);
+    }
+  };
+
+  AudioEngine.prototype.playBreakerTrip = function () {
+    if (!this.init()) return;
+    var now = this.ctx.currentTime;
+
+    var osc = this.ctx.createOscillator();
+    var g = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(190, now);
+    osc.frequency.exponentialRampToValueAtTime(34, now + 0.55);
+    g.gain.setValueAtTime(0.28, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+    osc.connect(g);
+    g.connect(this.compressor);
+    osc.start(now);
+    osc.stop(now + 0.6);
+
+    var snap = this.ctx.createBufferSource();
+    snap.buffer = this.noiseBuffer;
+    var bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(950, now);
+    bp.Q.value = 1.6;
+    var ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(0.32, now);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+    snap.connect(bp);
+    bp.connect(ng);
+    ng.connect(this.compressor);
+    snap.start(now);
+    snap.stop(now + 0.15);
+  };
+
+  AudioEngine.prototype.playBreakerFlip = function () {
+    if (!this.init()) return;
+    var now = this.ctx.currentTime;
+
+    var clack = this.ctx.createOscillator();
+    var cg = this.ctx.createGain();
+    clack.type = 'square';
+    clack.frequency.setValueAtTime(310, now);
+    clack.frequency.exponentialRampToValueAtTime(110, now + 0.09);
+    cg.gain.setValueAtTime(0.26, now);
+    cg.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+    clack.connect(cg);
+    cg.connect(this.compressor);
+    clack.start(now);
+    clack.stop(now + 0.11);
+
+    var hum = this.ctx.createOscillator();
+    var hg = this.ctx.createGain();
+    hum.type = 'sine';
+    hum.frequency.setValueAtTime(75, now + 0.05);
+    hum.frequency.linearRampToValueAtTime(140, now + 0.35);
+    hg.gain.setValueAtTime(0.001, now + 0.05);
+    hg.gain.linearRampToValueAtTime(0.16, now + 0.12);
+    hg.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+    hum.connect(hg);
+    hg.connect(this.compressor);
+    hum.start(now + 0.05);
+    hum.stop(now + 0.44);
+  };
+
+  AudioEngine.prototype.playParanoiaWhisper = function () {
+    if (!this.init()) return;
+    var now = this.ctx.currentTime;
+
+    var noise = this.ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+    var bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(720, now);
+    bp.frequency.exponentialRampToValueAtTime(1900, now + 0.35);
+    bp.frequency.exponentialRampToValueAtTime(520, now + 0.72);
+    bp.Q.value = 5.5;
+    var ng = this.ctx.createGain();
+    ng.gain.setValueAtTime(0.001, now);
+    ng.gain.linearRampToValueAtTime(0.15, now + 0.12);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.75);
+    noise.connect(bp);
+    bp.connect(ng);
+    ng.connect(this.compressor);
+    noise.start(now);
+    noise.stop(now + 0.78);
+
+    var eerie = this.ctx.createOscillator();
+    var eg = this.ctx.createGain();
+    eerie.type = 'sine';
+    eerie.frequency.setValueAtTime(165, now);
+    eerie.frequency.exponentialRampToValueAtTime(118, now + 0.72);
+    eg.gain.setValueAtTime(0.001, now);
+    eg.gain.linearRampToValueAtTime(0.08, now + 0.15);
+    eg.gain.exponentialRampToValueAtTime(0.001, now + 0.76);
+    eerie.connect(eg);
+    eg.connect(this.compressor);
+    eerie.start(now);
+    eerie.stop(now + 0.78);
   };
 
   window.FNAF.AudioEngine = AudioEngine;

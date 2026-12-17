@@ -10,10 +10,10 @@
   <meta name="apple-mobile-web-app-title" content="Lokal Andoni">
   <meta name="format-detection" content="telephone=no">
   <title>5 Noches en Lokal Andoni</title>
-  <link rel="manifest" href="manifest.json?v=34">
+  <link rel="manifest" href="manifest.json?v=36">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=34">
+  <link rel="stylesheet" href="style.css?v=36">
   <script type="importmap">
     {
       "imports": {
@@ -34,7 +34,13 @@
       <section id="screen-menu" class="overlay-screen">
         <div class="menu-shell">
           <div class="menu-brand">
-            <span class="menu-kicker">LOKAL FAT · 12:00 AM — 6:00 AM</span>
+            <div class="menu-kicker-row">
+              <span class="menu-kicker">LOKAL FAT · 12:00 AM — 6:00 AM</span>
+              <div id="menu-star-badge" class="menu-star-badge hidden" title="¡Has superado las 5 noches en Lokal Andoni!">
+                <span class="menu-star-icon">★</span>
+                <span class="menu-star-text">5 NOCHES COMPLETADAS</span>
+              </div>
+            </div>
             <h1 class="menu-title">5 NOCHES EN<br><span>LOKAL ANDONI</span></h1>
             <p class="menu-desc">Custodia el chocolate hasta las 6:00 AM.</p>
           </div>
@@ -63,7 +69,7 @@
           </div>
 
           <div class="controls-hint">
-            <code>←</code>/<code>→</code> Mirar · <code>Q</code>/<code>A</code> Izq · <code>E</code>/<code>D</code> Der · <code>F</code> Calada · <code>R</code> Reponer · <code>Espacio</code> Monitor · <code>L</code> Linterna
+            <code>←</code>/<code>→</code> Mirar · <code>Q</code>/<code>A</code> Izq · <code>E</code>/<code>D</code> Der · <code>F</code> Calada · <code>R</code> Reponer · <code>Espacio</code> Monitor · <code>L</code> Linterna · <code>S</code> Plomos · <code>C</code> Colgar
           </div>
         </div>
       </section>
@@ -253,6 +259,16 @@
           <div id="restock-text" class="restock-text">AGARRANDO CHOCOLATES NUEVOS... 0%</div>
           <div class="restock-track"><div id="restock-fill" class="restock-fill"></div></div>
         </div>
+        <div id="kebab-call-banner" class="kebab-call-banner hidden pointer-auto">
+          <div class="kebab-call-info">
+            <div class="kebab-call-title">📞 KEBAB LOKAL</div>
+            <div class="kebab-call-sub">¡Cuelga! El ruido alerta a los personajes</div>
+          </div>
+          <button id="btn-hangup-call" type="button" class="btn-hangup-call">📵 COLGAR [C]</button>
+        </div>
+        <div id="breaker-banner" class="breaker-banner hidden pointer-none">
+          <div id="breaker-banner-text" class="breaker-banner-text">⚡ ¡SALTARON LOS PLOMOS! Gírate [S] y sube el interruptor</div>
+        </div>
         <div id="hallucination-flash" class="hallucination-flash hidden pointer-none">IT'S ME</div>
 
         <!-- Overlay CCTV (visible solo cuando monitorOpen === true) -->
@@ -286,9 +302,12 @@
           </div>
         </div>
 
-        <!-- Boton Inferior del Monitor -->
+        <!-- Boton Inferior del Monitor + Boton Plomos -->
         <button id="btn-monitor-toggle" type="button" class="monitor-toggle-btn pointer-auto">
           ▲ ABRIR MONITOR [ESPACIO]
+        </button>
+        <button id="btn-turn-around" type="button" class="turn-around-btn pointer-auto" title="Girarse al cuadro de plomos (S)">
+          🔄 Plomos [S]
         </button>
       </div>
 
@@ -342,11 +361,11 @@
   </div>
 
   <!-- Carga modular Three.js + logica principal -->
-  <script src="audio.js?v=34"></script>
-  <script src="ai.js?v=34"></script>
-  <script src="engine.js?v=34"></script>
+  <script src="audio.js?v=36"></script>
+  <script src="ai.js?v=36"></script>
+  <script src="engine.js?v=36"></script>
   <script type="module">
-    import { Renderer3D } from './camera3d.js?v=34';
+    import { Renderer3D } from './camera3d.js?v=36';
     window.FNAF = window.FNAF || {};
     window.FNAF.Renderer = Renderer3D;
     if (document.readyState === 'loading') {

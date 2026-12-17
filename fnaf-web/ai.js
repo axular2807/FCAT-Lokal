@@ -102,8 +102,9 @@
   AIManager.prototype._effectiveLevel = function (id) {
     var base = this.levels[id] || 0;
     if (base === 0) return 0;
-    if (this.isCustom) return base;
-    return Math.min(20, base + this.hourBonus);
+    var bonus = this.noiseAlert ? 2 : 0;
+    if (this.isCustom) return Math.min(20, base + bonus);
+    return Math.min(20, base + this.hourBonus + bonus);
   };
 
   AIManager.prototype._rollSuccess = function (effectiveLevel) {
@@ -221,7 +222,14 @@
   };
 
   AIManager.prototype.update = function (dt, gameState) {
-    this.elapsedTime += dt;
+    this.noiseAlert = !!(gameState && gameState.noiseAlert);
+    var aiDt = dt;
+    if (gameState && gameState.breakersTripped) {
+      aiDt = dt * 0.45;
+    } else if (this.noiseAlert) {
+      aiDt = dt * 1.42;
+    }
+    this.elapsedTime += aiDt;
     if (this.camDisruptTimer > 0) {
       this.camDisruptTimer = Math.max(0, this.camDisruptTimer - dt);
     }
@@ -237,19 +245,19 @@
     };
 
     // 1. BONNIE (Lado Izquierdo)
-    this._updateBonnie(dt, gameState, result);
+    this._updateBonnie(aiDt, gameState, result);
     if (result.jumpscare) return result;
 
     // 2. CHICA (Lado Derecho)
-    this._updateChica(dt, gameState, result);
+    this._updateChica(aiDt, gameState, result);
     if (result.jumpscare) return result;
 
     // 3. FOXY (CAM 1C -> CAM 2A -> Puerta Izquierda)
-    this._updateFoxy(dt, gameState, result);
+    this._updateFoxy(aiDt, gameState, result);
     if (result.jumpscare) return result;
 
     // 4. FREDDY (Lado Derecho, congelado si se le observa)
-    this._updateFreddy(dt, gameState, result);
+    this._updateFreddy(aiDt, gameState, result);
     if (result.jumpscare) return result;
 
     // 5. GOLDEN FREDDY (En oficina hasta que se vuelva a subir el monitor)

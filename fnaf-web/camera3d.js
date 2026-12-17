@@ -25,6 +25,7 @@ const FRAGMENT_SHADER = `
   uniform float uSugar;
   uniform float uChocoEffect;
   uniform float uChocoBurst;
+  uniform float uParanoia;
   varying vec2 vUv;
 
   float hash12(vec2 p) {
@@ -36,14 +37,18 @@ const FRAGMENT_SHADER = `
   void main() {
     vec2 uv = vUv;
 
-    // Suave distorsion de onda y aberracion cromatica por efecto de chocolate
+    // Suave distorsion de onda y aberracion cromatica por efecto de chocolate o paranoia
     if (uChocoEffect > 0.005) {
       uv.x += sin(uv.y * 10.0 + uTime * 3.8) * 0.004 * uChocoEffect;
     }
+    if (uParanoia > 0.02) {
+      float glitchRow = step(0.92, hash12(vec2(floor(uv.y * 24.0), floor(uTime * 16.0))));
+      uv.x += (hash12(vec2(uTime * 31.0, floor(uv.y * 18.0))) - 0.5) * 0.028 * uParanoia * glitchRow;
+    }
 
     vec3 col;
-    if (uChocoEffect > 0.005) {
-      float edge = length(uv - 0.5) * 0.012 * uChocoEffect;
+    if (uChocoEffect > 0.005 || uParanoia > 0.02) {
+      float edge = length(uv - 0.5) * (0.012 * uChocoEffect + 0.009 * uParanoia);
       col.r = texture2D(tDiffuse, clamp(uv + vec2(edge, 0.0), 0.0, 1.0)).r;
       col.g = texture2D(tDiffuse, clamp(uv, 0.0, 1.0)).g;
       col.b = texture2D(tDiffuse, clamp(uv - vec2(edge, 0.0), 0.0, 1.0)).b;
@@ -62,7 +67,7 @@ const FRAGMENT_SHADER = `
 
     // Grano / estatica animada
     float n = hash12(uv * vec2(320.0, 180.0) + vec2(fract(uTime * 23.7), fract(uTime * 11.3)));
-    float grainStrength = uStaticAmount + uDisrupted * 0.62;
+    float grainStrength = uStaticAmount + uDisrupted * 0.62 + uParanoia * 0.09;
     col = mix(col, vec3(n), clamp(grainStrength, 0.0, 0.88));
 
     // Scanlines CRT
@@ -108,6 +113,13 @@ const FRAGMENT_SHADER = `
       float beat = 0.5 + 0.5 * sin(uTime * (6.0 + s * 8.0));
       float rush = smoothstep(0.28, 0.85, length(uv - 0.5));
       col += vec3(0.95, 0.10, 0.30) * rush * s * (0.28 + beat * 0.42);
+    }
+
+    // Sombra rojiza sutil en los bordes por paranoia de baja vigilia
+    if (uParanoia > 0.02) {
+      float pEdge = smoothstep(0.25, 0.88, length(uv - 0.5));
+      float pPulse = 0.6 + 0.4 * sin(uTime * 7.5);
+      col = mix(col, col * vec3(0.75, 0.35, 0.40) + vec3(0.14, 0.01, 0.03), pEdge * uParanoia * 0.48 * pPulse);
     }
 
     gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
@@ -167,7 +179,8 @@ export class Renderer3D {
         uAwake: { value: 100 },
         uSugar: { value: 0 },
         uChocoEffect: { value: 0 },
-        uChocoBurst: { value: 0 }
+        uChocoBurst: { value: 0 },
+        uParanoia: { value: 0 }
       },
       vertexShader: VERTEX_SHADER,
       fragmentShader: FRAGMENT_SHADER,
@@ -337,6 +350,7 @@ export class Renderer3D {
     this.postMat.uniforms.uSugar.value = opts.sugar !== undefined ? opts.sugar : 0.0;
     this.postMat.uniforms.uChocoEffect.value = opts.chocoEffect || 0.0;
     this.postMat.uniforms.uChocoBurst.value = opts.chocoBurst || 0.0;
+    this.postMat.uniforms.uParanoia.value = opts.paranoia || 0.0;
 
     this.renderer.setViewport(0, 0, LOGICAL_W, LOGICAL_H);
     this.renderer.setScissorTest(false);
@@ -464,8 +478,8 @@ export class Renderer3D {
   renderOffice(state, time) {
     const isOutage = state.mode === 'POWER_OUTAGE';
     const panNorm = (state.panOffset || 0) / PAN_MAX; // -1..1
-    const targetYaw = -panNorm * 0.98;
-    this.currentYaw += (targetYaw - this.currentYaw) * 0.24;
+    const targetYaw = state.lookingBack ? Math.PI : -panNorm * 0.98;
+    this.currentYaw += (targetYaw - this.currentYaw) * 0.22;
 
     const fx = !isOutage ? state.chocoEffect || 0 : 0;
     const awakeDrowsy = state.awake < 65 ? (65 - state.awake) / 65 : 0;
@@ -482,8 +496,8 @@ export class Renderer3D {
     this.playerCam.fov = 62 - fx * (1.8 + Math.sin(time * 2.6) * 0.9);
     this.playerCam.updateProjectionMatrix();
 
-    this.smokeGroup.visible = true;
-    this._updateFirstPersonChoco(state.smokeAnim, time, !isOutage);
+    this.smokeGroup.visible = !state.lookingBack;
+    this._updateFirstPersonChoco(state.smokeAnim, time, !isOutage && !state.lookingBack);
     this.world.updateWorld(
       Object.assign({}, state, { inCctv: false }),
       window.FNAF && window.FNAF.game ? window.FNAF.game.ai : null,
@@ -495,11 +509,12 @@ export class Renderer3D {
       cctv: false,
       staticAmount: isOutage ? 0.08 : 0.02,
       disrupted: 0,
-      vignette: isOutage ? 0.86 : 0.45,
+      vignette: isOutage ? 0.86 : state.breakersTripped ? 0.62 : 0.45,
       awake: state.awake,
       sugar: !isOutage ? state.sugar || 0 : 0,
       chocoEffect: fx,
-      chocoBurst: !isOutage ? state.chocoBurst : 0
+      chocoBurst: !isOutage ? state.chocoBurst : 0,
+      paranoia: !isOutage ? state.paranoia || 0 : 0
     });
   }
 
@@ -513,6 +528,8 @@ export class Renderer3D {
         inCctv: true,
         currentCam: state.currentCam,
         camLightOn: !!state.camLightOn,
+        unlockedNight: state.unlockedNight,
+        kebabCallActive: !!state.kebabCallActive,
         chocoStock: window.FNAF && window.FNAF.game ? window.FNAF.game.chocoStock : 5
       },
       ai,
@@ -529,7 +546,8 @@ export class Renderer3D {
       awake: state.awake,
       sugar: state.sugar || 0,
       chocoEffect: (state.chocoEffect || 0) * 0.6,
-      chocoBurst: (state.chocoBurst || 0) * 0.5
+      chocoBurst: (state.chocoBurst || 0) * 0.5,
+      paranoia: (state.paranoia || 0) * 0.75
     });
   }
 
