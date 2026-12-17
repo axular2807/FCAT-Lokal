@@ -600,13 +600,6 @@
       } else if (hit === 'freddyNose') {
         this.audio.playNoseHonk();
         return true;
-      } else if (hit === 'chocoBox') {
-        if (this.chocoStock <= 0) {
-          this._startChocoRestock();
-        } else {
-          this._useRolledChoco();
-        }
-        return true;
       }
       return false;
     }
@@ -628,13 +621,6 @@
       return true;
     } else if (this._pointInBox(pt, boxes.freddyNose)) {
       this.audio.playNoseHonk();
-      return true;
-    } else if (this._pointInBox(pt, boxes.chocoBox)) {
-      if (this.chocoStock <= 0) {
-        this._startChocoRestock();
-      } else {
-        this._useRolledChoco();
-      }
       return true;
     }
     return false;
@@ -750,8 +736,7 @@
       this._pointInBox(pt, boxes.leftLightBtn) ||
       this._pointInBox(pt, boxes.rightDoorBtn) ||
       this._pointInBox(pt, boxes.rightLightBtn) ||
-      this._pointInBox(pt, boxes.freddyNose) ||
-      this._pointInBox(pt, boxes.chocoBox);
+      this._pointInBox(pt, boxes.freddyNose);
     this.canvas.style.cursor = hover ? 'pointer' : 'default';
   };
 

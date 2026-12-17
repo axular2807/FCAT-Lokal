@@ -371,15 +371,6 @@ export function createLokalScene() {
     chocoBars.push(bar);
   }
 
-  const chocoHit = new THREE.Mesh(
-    new THREE.BoxGeometry(0.68, 0.44, 0.46),
-    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
-  );
-  chocoHit.position.set(0, 0.18, 0);
-  chocoHit.userData.action = 'chocoBox';
-  chocoBoxGroup.add(chocoHit);
-  interactables.push(chocoHit);
-
   // Tarro de crema de cacao + lata energética
   addBox(officeGroup, 0.16, 0.22, 0.16, new THREE.MeshStandardMaterial({ color: 0x3b1c0c, roughness: 0.7 }), -0.08, 1.01, -1.28);
   addBox(officeGroup, 0.18, 0.04, 0.18, new THREE.MeshStandardMaterial({ color: 0xf2ede2, roughness: 0.6 }), -0.08, 1.13, -1.28);
