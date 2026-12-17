@@ -53,7 +53,7 @@ const FRAGMENT_SHADER = `
     // Modo CCTV: vision nocturna verdosa + barras de interferencia + estatica fuerte
     if (uCctvMode > 0.5) {
       float lum = dot(col, vec3(0.299, 0.587, 0.114));
-      col = mix(col, vec3(lum * 0.72, lum * 1.18, lum * 0.80), 0.65);
+      col = mix(col, vec3(lum * 0.85, lum * 1.32, lum * 0.92), 0.50);
 
       float barBand = step(0.96, hash12(vec2(floor(uv.y * 28.0), floor(uTime * 14.0))));
       col += vec3(barBand * (uDisrupted > 0.5 ? 0.35 : 0.12));
@@ -135,7 +135,7 @@ export class Renderer3D {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(LOGICAL_W, LOGICAL_H, false);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.18;
+    this.renderer.toneMappingExposure = 1.45;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     // RenderTarget para post-proceso CRT / CCTV / Vigilia / Choco
@@ -254,8 +254,8 @@ export class Renderer3D {
     this.menuCam = new THREE.PerspectiveCamera(50, LOGICAL_W / LOGICAL_H, 0.1, 20);
     this.menuCam.position.set(0, 1.35, 1.65);
 
-    this.menuHemi = new THREE.HemisphereLight(0x28344a, 0x050508, 0.45);
-    this.menuLight = new THREE.PointLight(0x6bdcff, 3.2, 8);
+    this.menuHemi = new THREE.HemisphereLight(0x4b5c82, 0x11131a, 0.95);
+    this.menuLight = new THREE.PointLight(0x6bdcff, 4.8, 10);
     this.menuLight.position.set(0.3, 2.2, 0.8);
     this.menuScene.add(this.menuHemi, this.menuLight);
 
@@ -474,9 +474,9 @@ export class Renderer3D {
     this._renderWithPost(this.world.scene, this.playerCam, {
       time,
       cctv: false,
-      staticAmount: isOutage ? 0.09 : 0.03,
+      staticAmount: isOutage ? 0.08 : 0.02,
       disrupted: 0,
-      vignette: isOutage ? 0.88 : 0.56,
+      vignette: isOutage ? 0.85 : 0.36,
       awake: state.awake,
       chocoEffect: fx,
       chocoBurst: !isOutage ? state.chocoBurst : 0
@@ -497,9 +497,9 @@ export class Renderer3D {
     this._renderWithPost(this.world.scene, cam, {
       time,
       cctv: true,
-      staticAmount: state.camDisrupted ? 0.55 : 0.16,
+      staticAmount: state.camDisrupted ? 0.52 : 0.11,
       disrupted: state.camDisrupted ? 1.0 : 0.0,
-      vignette: 0.78,
+      vignette: 0.52,
       awake: state.awake,
       chocoEffect: (state.chocoEffect || 0) * 0.6,
       chocoBurst: (state.chocoBurst || 0) * 0.5
@@ -536,16 +536,16 @@ export class Renderer3D {
 
   renderMenuBackground(time) {
     const darkFlicker = Math.sin(time * 2.3) > 0.85;
-    this.menuLight.intensity = darkFlicker ? 0.35 : 3.2;
+    this.menuLight.intensity = darkFlicker ? 1.2 : 4.8;
     this.menuFreddy.position.x = 0.62 + (Math.sin(time * 3.1) > 0.94 ? (Math.random() - 0.5) * 0.05 : 0);
     updateCharacterPose(this.menuFreddy, 'freddy', 'idle', time, 0.8 + Math.sin(time * 5) * 0.2);
 
     this._renderWithPost(this.menuScene, this.menuCam, {
       time,
       cctv: false,
-      staticAmount: 0.11,
+      staticAmount: 0.08,
       disrupted: 0,
-      vignette: 0.78,
+      vignette: 0.55,
       awake: 100
     });
   }
@@ -590,9 +590,9 @@ export class Renderer3D {
     if (!pCtx) return;
 
     const dark = !!opts.dark;
-    this.previewScene.background.setHex(dark ? 0x040407 : 0x090b12);
-    this.previewHemi.intensity = dark ? 0.18 : 1.05;
-    this.previewSpot.intensity = dark ? 0.55 : 3.6;
+    this.previewScene.background.setHex(dark ? 0x040407 : 0x10131e);
+    this.previewHemi.intensity = dark ? 0.28 : 1.45;
+    this.previewSpot.intensity = dark ? 1.0 : 4.8;
 
     for (const k of Object.keys(this.previewModels)) {
       this.previewModels[k].visible = k === id;

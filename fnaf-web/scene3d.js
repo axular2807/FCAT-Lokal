@@ -24,28 +24,28 @@ function makeTex(key, w, h, drawFn, repeatX = 1, repeatY = 1) {
 
 function getBrickWallTex() {
   return makeTex('wall_brick', 256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#1d1c24';
+    ctx.fillStyle = '#383848';
     ctx.fillRect(0, 0, w, h);
     const bh = 32;
     const bw = 64;
     for (let row = 0; row < h / bh; row++) {
       const offset = (row % 2) * (bw / 2);
       for (let col = -1; col < w / bw + 1; col++) {
-        const shade = 24 + ((row * 7 + col * 13) & 7);
-        ctx.fillStyle = `rgb(${shade}, ${shade - 1}, ${shade + 7})`;
+        const shade = 78 + ((row * 7 + col * 13) & 15);
+        ctx.fillStyle = `rgb(${shade}, ${shade - 2}, ${shade + 14})`;
         ctx.fillRect(col * bw + offset + 2, row * bh + 2, bw - 4, bh - 4);
       }
     }
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
     ctx.fillRect(0, h - 22, w, 22);
   }, 3, 2);
 }
 
 function getFloorTex() {
   return makeTex('floor_concrete', 256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#121218';
+    ctx.fillStyle = '#2d2f3c';
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#1e1f29';
+    ctx.strokeStyle = '#3f4254';
     ctx.lineWidth = 3;
     for (let i = 0; i <= 4; i++) {
       const p = (i * w) / 4;
@@ -57,7 +57,7 @@ function getFloorTex() {
       ctx.stroke();
     }
     for (let i = 0; i < 90; i++) {
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.22)';
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.16)';
       ctx.fillRect((i * 53) % w, (i * 97) % h, 5, 5);
     }
   }, 8, 10);
@@ -193,14 +193,14 @@ function addBox(parent, w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
 
 export function createLokalScene() {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x030306);
-  scene.fog = new THREE.FogExp2(0x040408, 0.042);
+  scene.background = new THREE.Color(0x06070c);
+  scene.fog = new THREE.FogExp2(0x07080f, 0.018);
 
-  const wallMat = new THREE.MeshStandardMaterial({ map: getBrickWallTex(), roughness: 0.9, metalness: 0.05 });
-  const darkWallMat = new THREE.MeshStandardMaterial({ color: 0x15151d, roughness: 0.92 });
-  const floorMat = new THREE.MeshStandardMaterial({ map: getFloorTex(), roughness: 0.85, metalness: 0.08 });
-  const ceilingMat = new THREE.MeshStandardMaterial({ color: 0x0b0b10, roughness: 0.95 });
-  const metalMat = new THREE.MeshStandardMaterial({ color: 0x353844, roughness: 0.45, metalness: 0.72 });
+  const wallMat = new THREE.MeshStandardMaterial({ map: getBrickWallTex(), roughness: 0.85, metalness: 0.04 });
+  const darkWallMat = new THREE.MeshStandardMaterial({ color: 0x353746, roughness: 0.88 });
+  const floorMat = new THREE.MeshStandardMaterial({ map: getFloorTex(), roughness: 0.82, metalness: 0.06 });
+  const ceilingMat = new THREE.MeshStandardMaterial({ color: 0x20222d, roughness: 0.9 });
+  const metalMat = new THREE.MeshStandardMaterial({ color: 0x54596b, roughness: 0.42, metalness: 0.65 });
   const glassMat = new THREE.MeshPhysicalMaterial({
     color: 0x8fb8d6,
     transparent: true,
@@ -209,8 +209,8 @@ export function createLokalScene() {
     metalness: 0.1
   });
 
-  // Iluminacion base nocturna minima
-  const hemi = new THREE.HemisphereLight(0x28304a, 0x08080c, 0.35);
+  // Iluminacion base ambiental
+  const hemi = new THREE.HemisphereLight(0xaec2eb, 0x3e4257, 1.35);
   scene.add(hemi);
 
   // Suelo y techo general cubriendo todo el Lokal (-12..7 en X, -25..3 en Z)
@@ -232,8 +232,8 @@ export function createLokalScene() {
   const officeGroup = new THREE.Group();
   scene.add(officeGroup);
 
-  const officeLight = new THREE.PointLight(0xdce6ff, 2.2, 8.5, 1.5);
-  officeLight.position.set(0, 2.85, -0.35);
+  const officeLight = new THREE.PointLight(0xeef3ff, 6.2, 12.0, 1.0);
+  officeLight.position.set(0, 2.75, -0.35);
   officeGroup.add(officeLight);
 
   // Pared frontal (Z = -2.2) y trasera (Z = 2.1)
@@ -288,7 +288,7 @@ export function createLokalScene() {
   officeGroup.add(rulesMesh);
 
   // Escritorio de control
-  const deskMat = new THREE.MeshStandardMaterial({ color: 0x24222b, roughness: 0.75 });
+  const deskMat = new THREE.MeshStandardMaterial({ color: 0x454354, roughness: 0.72 });
   addBox(officeGroup, 3.8, 0.08, 1.05, deskMat, 0, 0.86, -1.42);
   addBox(officeGroup, 3.4, 0.82, 0.82, darkWallMat, 0, 0.41, -1.48);
 
@@ -470,7 +470,7 @@ export function createLokalScene() {
     panel.add(lightHit);
     interactables.push(lightHit);
 
-    const hallLight = new THREE.PointLight(0xfff1c4, 0, 6.5, 1.5);
+    const hallLight = new THREE.PointLight(0xfff1c4, 0, 8.5, 1.5);
     hallLight.position.set(side === 'left' ? -3.85 : 3.85, 2.05, -0.55);
     officeGroup.add(hallLight);
 
@@ -501,7 +501,7 @@ export function createLokalScene() {
   tvScreen.position.set(0, 2.15, -23.77);
   cam1aGroup.add(tvScreen);
 
-  const tvBlueLight = new THREE.PointLight(0x4a8eff, 2.6, 9.5, 1.4);
+  const tvBlueLight = new THREE.PointLight(0x4a8eff, 4.8, 13.0, 1.4);
   tvBlueLight.position.set(0, 2.1, -22.8);
   cam1aGroup.add(tvBlueLight);
 
@@ -522,7 +522,7 @@ export function createLokalScene() {
   consoleLed.position.set(0.2, 0.46, -21.14);
   cam1aGroup.add(consoleLed);
 
-  const consoleGreenLight = new THREE.PointLight(0x28ff6e, 1.6, 4.5, 1.5);
+  const consoleGreenLight = new THREE.PointLight(0x28ff6e, 2.8, 7.0, 1.5);
   consoleGreenLight.position.set(0.2, 0.72, -21.1);
   cam1aGroup.add(consoleGreenLight);
 
@@ -564,7 +564,7 @@ export function createLokalScene() {
     stool.position.set(3.2, 0.37, -15.0 + s * 0.95);
     cam1bGroup.add(stool);
   }
-  const cam1bLight = new THREE.PointLight(0xffcf8f, 1.9, 10.5, 1.5);
+  const cam1bLight = new THREE.PointLight(0xffcf8f, 4.0, 14.0, 1.5);
   cam1bLight.position.set(0.2, 2.85, -13.8);
   cam1bGroup.add(cam1bLight);
 
@@ -590,7 +590,7 @@ export function createLokalScene() {
   rightCurtain.position.set(-8.15, 1.45, -12.0);
   cam1cGroup.add(leftCurtain, rightCurtain);
 
-  const vipLight = new THREE.PointLight(0xb254ff, 2.0, 7.5, 1.5);
+  const vipLight = new THREE.PointLight(0xb254ff, 4.2, 11.0, 1.5);
   vipLight.position.set(-8.6, 2.75, -10.8);
   cam1cGroup.add(vipLight);
 
@@ -608,7 +608,7 @@ export function createLokalScene() {
   wcSign.position.set(-6.36, 2.48, -7.2);
   wcSign.rotation.y = Math.PI / 2;
   cam2aGroup.add(wcSign);
-  const westHallLight = new THREE.PointLight(0x9fc4ff, 1.7, 8.0, 1.5);
+  const westHallLight = new THREE.PointLight(0x9fc4ff, 3.8, 12.0, 1.5);
   westHallLight.position.set(-5.0, 2.85, -6.4);
   cam2aGroup.add(westHallLight);
 
@@ -647,7 +647,7 @@ export function createLokalScene() {
       fridgeGroup.add(bottle);
     }
   }
-  const fridgeLight = new THREE.PointLight(0x88ebff, 2.0, 7.0, 1.5);
+  const fridgeLight = new THREE.PointLight(0x88ebff, 4.2, 11.0, 1.5);
   fridgeLight.position.set(-5.45, 1.45, 0.55);
   cam2bGroup.add(fridgeLight);
 
@@ -671,6 +671,9 @@ export function createLokalScene() {
   );
   exitSign.position.set(5.0, 2.65, -8.76);
   cam4aGroup.add(exitSign);
+  const cam4aLight = new THREE.PointLight(0xd8e2ff, 3.6, 11.5, 1.5);
+  cam4aLight.position.set(5.0, 2.85, -6.4);
+  cam4aGroup.add(cam4aLight);
 
   // --- CAM 4B: Esquina Altavoz (X: 3.1..6.5, Z: -3.5..2.1) ---
   const cam4bGroup = new THREE.Group();
@@ -703,8 +706,8 @@ export function createLokalScene() {
     speakerGroup.add(cone);
     wooferCones.push(cone);
   }
-  const eastLight = new THREE.PointLight(0xffb8e6, 1.8, 9.5, 1.5);
-  eastLight.position.set(4.95, 2.65, -2.5);
+  const eastLight = new THREE.PointLight(0xffb8e6, 4.2, 13.0, 1.5);
+  eastLight.position.set(4.95, 2.65, -0.8);
   cam4bGroup.add(eastLight);
 
   // =========================================================
@@ -771,7 +774,8 @@ export function createLokalScene() {
     const isOutage = state.mode === 'POWER_OUTAGE';
 
     // Luces y animacion de oficina
-    officeLight.intensity = isOutage ? 0 : 2.2;
+    hemi.intensity = isOutage ? 0.08 : 1.35;
+    officeLight.intensity = isOutage ? 0 : 6.2;
     if (!isOutage) {
       fanBlades.rotation.z = -time * 18;
     }
@@ -791,8 +795,8 @@ export function createLokalScene() {
     // Luces de pasillo exteriores con parpadeo sutil
     const leftLit = !isOutage && !!state.leftLightOn && Math.random() > 0.08;
     const rightLit = !isOutage && !!state.rightLightOn && Math.random() > 0.08;
-    leftSide.hallLight.intensity = leftLit ? 5.2 : 0;
-    rightSide.hallLight.intensity = rightLit ? 5.2 : 0;
+    leftSide.hallLight.intensity = leftLit ? 7.2 : 0;
+    rightSide.hallLight.intensity = rightLit ? 7.2 : 0;
 
     // Colores de botones fisicos 3D
     function updateButtonMats(sideObj, doorClosed, lightOn, jammed) {

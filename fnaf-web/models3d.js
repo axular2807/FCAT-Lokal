@@ -221,7 +221,7 @@ export function createCharacterModel(id) {
   const bodyScaleW = isBonnie || isGolden ? 0.88 : isFreddy ? 1.06 : 0.96;
   const heightScale = isFoxy ? 1.07 : isGolden ? 0.98 : 1.0;
 
-  const skinColor = isBonnie ? 0xf0e1d8 : isGolden ? 0xe5d2be : isFoxy ? 0xd4a47e : 0xdcb392;
+  const skinColor = isBonnie ? 0xe0b694 : isGolden ? 0xe5d2be : isFoxy ? 0xd4a47e : 0xdcb392;
   const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.72 });
 
   const bodyGroup = new THREE.Group();
@@ -338,23 +338,48 @@ export function createCharacterModel(id) {
 
   if (isBonnie) {
     eyeColor = 0xff2236;
-    // Capucha azul marino rodeando la cabeza + pelo rubio asomando por la frente
+    // Capucha azul marino ligeramente hacia atras + pelo rubio abundante y visible
     const hoodMat = new THREE.MeshStandardMaterial({ color: 0x162447, roughness: 0.82 });
-    const hoodShell = new THREE.Mesh(new THREE.BoxGeometry(0.39, 0.40, 0.35), hoodMat);
-    hoodShell.position.set(0, 0.01, -0.04);
+    const hoodShell = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.39, 0.33), hoodMat);
+    hoodShell.position.set(0, 0.01, -0.06);
     headGroup.add(hoodShell);
 
-    const hoodTop = new THREE.Mesh(new THREE.SphereGeometry(0.21, 12, 10), hoodMat);
-    hoodTop.position.set(0, 0.08, -0.02);
+    const hoodTop = new THREE.Mesh(new THREE.SphereGeometry(0.205, 12, 10), hoodMat);
+    hoodTop.position.set(0, 0.08, -0.05);
     headGroup.add(hoodTop);
 
-    const blondMat = new THREE.MeshStandardMaterial({ color: 0xe6c866, roughness: 0.72 });
-    for (let k = -2; k <= 2; k++) {
-      const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.09, 6), blondMat);
-      tuft.position.set(k * 0.052, 0.135, 0.125);
-      tuft.rotation.x = 2.4;
-      tuft.rotation.z = k * -0.15;
-      headGroup.add(tuft);
+    const blondMain = new THREE.MeshStandardMaterial({ color: 0xf0cf62, roughness: 0.68 });
+    const blondShade = new THREE.MeshStandardMaterial({ color: 0xdcb545, roughness: 0.72 });
+
+    // Flequillo y coronilla rubia asomando claramente bajo la capucha
+    const blondCrown = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.11, 0.18), blondMain);
+    blondCrown.position.set(0, 0.165, 0.075);
+    headGroup.add(blondCrown);
+
+    const bangCoords = [
+      [-0.125, 0.135, 0.148, -0.18, 0.052],
+      [-0.065, 0.125, 0.162, -0.08, 0.056],
+      [0.0, 0.120, 0.168, 0.04, 0.058],
+      [0.065, 0.128, 0.162, 0.12, 0.056],
+      [0.125, 0.138, 0.145, 0.22, 0.050]
+    ];
+    for (let k = 0; k < bangCoords.length; k++) {
+      const [bx, by, bz, rotZ, rad] = bangCoords[k];
+      const lock = new THREE.Mesh(
+        new THREE.SphereGeometry(rad, 8, 8),
+        k % 2 === 0 ? blondMain : blondShade
+      );
+      lock.scale.set(0.95, 1.35, 0.85);
+      lock.position.set(bx, by, bz);
+      lock.rotation.z = rotZ;
+      headGroup.add(lock);
+    }
+
+    // Patillas / mechones laterales rubios
+    for (const side of [-1, 1]) {
+      const sideHair = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.14, 0.10), blondShade);
+      sideHair.position.set(side * 0.155, 0.08, 0.085);
+      headGroup.add(sideHair);
     }
   } else if (isFreddy) {
     eyeColor = 0x36e8ff;
@@ -398,19 +423,41 @@ export function createCharacterModel(id) {
     headGroup.add(hairBack);
   } else if (isFoxy) {
     eyeColor = 0xff6a24;
-    // Rizos oscuros abundantes en la cabeza (chico alto de rizos)
+    // Pelo largo rizado estilo "brocoli": base degradada + copa alta/ancha de rizos + flequillo rizado
     const curlMat = new THREE.MeshStandardMaterial({ color: 0x241712, roughness: 0.88 });
-    const curlCoords = [
-      [-0.12, 0.18, 0.09], [-0.04, 0.21, 0.11], [0.05, 0.20, 0.10], [0.13, 0.17, 0.08],
-      [-0.15, 0.14, 0.0], [-0.06, 0.22, 0.0], [0.05, 0.22, -0.01], [0.15, 0.14, 0.0],
-      [-0.12, 0.16, -0.10], [0.0, 0.19, -0.12], [0.12, 0.16, -0.10], [0.0, 0.24, 0.04]
+    const curlHiMat = new THREE.MeshStandardMaterial({ color: 0x362219, roughness: 0.86 });
+    const fadeMat = new THREE.MeshStandardMaterial({ color: 0x1b120e, roughness: 0.9 });
+
+    const fadeBack = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.18, 0.10), fadeMat);
+    fadeBack.position.set(0, 0.07, -0.12);
+    headGroup.add(fadeBack);
+
+    const broccoliClusters = [
+      // Capa media ensanchada
+      [-0.17, 0.18, 0.06, 0.072], [-0.09, 0.21, 0.12, 0.078], [0.0, 0.22, 0.13, 0.082],
+      [0.09, 0.21, 0.12, 0.078], [0.17, 0.18, 0.06, 0.072],
+      [-0.18, 0.19, -0.04, 0.074], [-0.09, 0.22, -0.06, 0.080], [0.0, 0.22, -0.10, 0.076],
+      [0.09, 0.22, -0.06, 0.080], [0.18, 0.19, -0.04, 0.074],
+      [-0.12, 0.18, -0.13, 0.068], [0.12, 0.18, -0.13, 0.068],
+      // Capa superior alta estilo brocoli
+      [-0.15, 0.27, 0.08, 0.082], [-0.05, 0.31, 0.10, 0.088], [0.06, 0.31, 0.10, 0.088],
+      [0.16, 0.27, 0.07, 0.080], [-0.14, 0.29, -0.03, 0.082], [0.0, 0.34, 0.02, 0.090],
+      [0.14, 0.29, -0.03, 0.082], [-0.07, 0.35, -0.05, 0.084], [0.07, 0.35, -0.05, 0.084],
+      [0.0, 0.38, 0.04, 0.076],
+      // Rizos largos cayendo por la frente (flequillo brocoli)
+      [-0.13, 0.145, 0.165, 0.062], [-0.05, 0.13, 0.185, 0.068],
+      [0.04, 0.135, 0.188, 0.066], [0.12, 0.145, 0.165, 0.062]
     ];
-    for (const [cx, cy, cz] of curlCoords) {
-      const curl = new THREE.Mesh(new THREE.SphereGeometry(0.068, 8, 8), curlMat);
+    for (let i = 0; i < broccoliClusters.length; i++) {
+      const [cx, cy, cz, cr] = broccoliClusters[i];
+      const curl = new THREE.Mesh(
+        new THREE.SphereGeometry(cr, 9, 9),
+        i % 3 === 0 ? curlHiMat : curlMat
+      );
       curl.position.set(cx, cy, cz);
       headGroup.add(curl);
     }
-    // Perilla sutil / sonrisa chula
+    // Ceja ligeramente levantada
     browL.rotation.z = -0.12;
     browR.rotation.z = 0.06;
   } else if (isGolden) {
