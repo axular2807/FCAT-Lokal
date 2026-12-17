@@ -1,0 +1,945 @@
+import * as THREE from 'three';
+import { createCharacterModel, updateCharacterPose } from './models3d.js';
+
+const texCache = {};
+
+function makeTex(key, w, h, drawFn, repeatX = 1, repeatY = 1) {
+  if (texCache[key]) return texCache[key];
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d');
+  drawFn(ctx, w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  if (repeatX !== 1 || repeatY !== 1) {
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(repeatX, repeatY);
+  }
+  t.needsUpdate = true;
+  texCache[key] = t;
+  return t;
+}
+
+function getBrickWallTex() {
+  return makeTex('wall_brick', 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#1d1c24';
+    ctx.fillRect(0, 0, w, h);
+    const bh = 32;
+    const bw = 64;
+    for (let row = 0; row < h / bh; row++) {
+      const offset = (row % 2) * (bw / 2);
+      for (let col = -1; col < w / bw + 1; col++) {
+        const shade = 24 + ((row * 7 + col * 13) & 7);
+        ctx.fillStyle = `rgb(${shade}, ${shade - 1}, ${shade + 7})`;
+        ctx.fillRect(col * bw + offset + 2, row * bh + 2, bw - 4, bh - 4);
+      }
+    }
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+    ctx.fillRect(0, h - 22, w, 22);
+  }, 3, 2);
+}
+
+function getFloorTex() {
+  return makeTex('floor_concrete', 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#121218';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#1e1f29';
+    ctx.lineWidth = 3;
+    for (let i = 0; i <= 4; i++) {
+      const p = (i * w) / 4;
+      ctx.beginPath();
+      ctx.moveTo(p, 0);
+      ctx.lineTo(p, h);
+      ctx.moveTo(0, p);
+      ctx.lineTo(w, p);
+      ctx.stroke();
+    }
+    for (let i = 0; i < 90; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.22)';
+      ctx.fillRect((i * 53) % w, (i * 97) % h, 5, 5);
+    }
+  }, 8, 10);
+}
+
+function getNeonSignTex(text, bg, stroke, fg) {
+  return makeTex('sign_' + text, 512, 128, (ctx, w, h) => {
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 8;
+    ctx.strokeRect(8, 8, w - 16, h - 16);
+    ctx.fillStyle = fg;
+    ctx.font = 'bold 54px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, w / 2, h / 2);
+  });
+}
+
+function getPosterRatTex() {
+  return makeTex('poster_rat', 256, 340, (ctx, w, h) => {
+    ctx.fillStyle = '#171923';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#3b4054';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(6, 6, w - 12, h - 12);
+    ctx.fillStyle = '#4de8ff';
+    ctx.font = 'bold 26px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('LOKAL ANDONI', w / 2, 42);
+
+    // Silueta estilizada de Rat con gorra de leopardo y nariz tocable
+    ctx.fillStyle = '#1c1d24';
+    ctx.fillRect(68, 195, 120, 125);
+    ctx.fillStyle = '#dcb392';
+    ctx.beginPath();
+    ctx.arc(w / 2, 148, 52, 0, Math.PI * 2);
+    ctx.fill();
+    // Barba
+    ctx.fillStyle = '#1c1512';
+    ctx.beginPath();
+    ctx.arc(w / 2, 158, 50, 0.15, Math.PI - 0.15);
+    ctx.fill();
+    // Gorra leopardo
+    ctx.fillStyle = '#d49a3a';
+    ctx.beginPath();
+    ctx.arc(w / 2, 118, 50, Math.PI, 0);
+    ctx.fill();
+    ctx.fillRect(72, 112, 112, 12);
+    // Ojos cian
+    ctx.fillStyle = '#36e8ff';
+    ctx.fillRect(102, 134, 14, 10);
+    ctx.fillRect(140, 134, 14, 10);
+    // Nariz roja/oscura destacada
+    ctx.fillStyle = '#241814';
+    ctx.beginPath();
+    ctx.arc(w / 2, 154, 10, 0, Math.PI * 2);
+    ctx.fill();
+  });
+}
+
+function getPosterAxularTex() {
+  return makeTex('poster_axular', 256, 340, (ctx, w, h) => {
+    ctx.fillStyle = '#160c10';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#ffd700';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(6, 6, w - 12, h - 12);
+    ctx.fillStyle = '#ffe66b';
+    ctx.font = 'bold 28px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('IT\'S ME', w / 2, 46);
+    ctx.fillStyle = '#0c45a8';
+    ctx.beginPath();
+    ctx.arc(w / 2, 142, 54, Math.PI, 0);
+    ctx.fill();
+    ctx.fillStyle = '#e5d2be';
+    ctx.beginPath();
+    ctx.arc(w / 2, 162, 46, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#000';
+    ctx.fillRect(96, 150, 22, 14);
+    ctx.fillRect(138, 150, 22, 14);
+    ctx.fillStyle = '#ffe66b';
+    ctx.fillRect(104, 154, 8, 8);
+    ctx.fillRect(146, 154, 8, 8);
+    ctx.fillStyle = '#ff4444';
+    ctx.font = 'bold 22px monospace';
+    ctx.fillText('DAME CHOCO', w / 2, 296);
+  });
+}
+
+function getRulesTex() {
+  return makeTex('poster_rules', 256, 300, (ctx, w, h) => {
+    ctx.fillStyle = '#d4cab0';
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = '#1c1d24';
+    ctx.font = 'bold 22px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('NORMAS LOKAL', w / 2, 42);
+    ctx.font = '18px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText('1. Recoger latas', 22, 92);
+    ctx.fillText('2. Pagar el bote', 22, 130);
+    ctx.fillText('3. Cuidar la Play', 22, 168);
+    ctx.fillStyle = '#8b1616';
+    ctx.font = 'bold 18px monospace';
+    ctx.fillText('4. NO TOCAR EL', 22, 214);
+    ctx.fillText('   CHOCOLATE', 22, 240);
+  });
+}
+
+function getLabelTex(key, text, bg, fg, fontPx = 42) {
+  return makeTex('lbl_' + key, 256, 128, (ctx, w, h) => {
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = fg;
+    ctx.font = `bold ${fontPx}px monospace`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, w / 2, h / 2);
+  });
+}
+
+function addBox(parent, w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  if (rx || ry || rz) m.rotation.set(rx, ry, rz);
+  parent.add(m);
+  return m;
+}
+
+export function createLokalScene() {
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x030306);
+  scene.fog = new THREE.FogExp2(0x040408, 0.042);
+
+  const wallMat = new THREE.MeshStandardMaterial({ map: getBrickWallTex(), roughness: 0.9, metalness: 0.05 });
+  const darkWallMat = new THREE.MeshStandardMaterial({ color: 0x15151d, roughness: 0.92 });
+  const floorMat = new THREE.MeshStandardMaterial({ map: getFloorTex(), roughness: 0.85, metalness: 0.08 });
+  const ceilingMat = new THREE.MeshStandardMaterial({ color: 0x0b0b10, roughness: 0.95 });
+  const metalMat = new THREE.MeshStandardMaterial({ color: 0x353844, roughness: 0.45, metalness: 0.72 });
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0x8fb8d6,
+    transparent: true,
+    opacity: 0.22,
+    roughness: 0.15,
+    metalness: 0.1
+  });
+
+  // Iluminacion base nocturna minima
+  const hemi = new THREE.HemisphereLight(0x28304a, 0x08080c, 0.35);
+  scene.add(hemi);
+
+  // Suelo y techo general cubriendo todo el Lokal (-12..7 en X, -25..3 en Z)
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(21, 30), floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.set(-2.5, 0, -11);
+  scene.add(floor);
+
+  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(21, 30), ceilingMat);
+  ceiling.rotation.x = Math.PI / 2;
+  ceiling.position.set(-2.5, 3.25, -11);
+  scene.add(ceiling);
+
+  const interactables = [];
+
+  // =========================================================
+  // 1. OFICINA ("TÚ / CHOCOLATE", X: -3.1..3.1, Z: -2.2..2.1)
+  // =========================================================
+  const officeGroup = new THREE.Group();
+  scene.add(officeGroup);
+
+  const officeLight = new THREE.PointLight(0xdce6ff, 2.2, 8.5, 1.5);
+  officeLight.position.set(0, 2.85, -0.35);
+  officeGroup.add(officeLight);
+
+  // Pared frontal (Z = -2.2) y trasera (Z = 2.1)
+  addBox(officeGroup, 6.2, 3.25, 0.18, wallMat, 0, 1.625, -2.2);
+  addBox(officeGroup, 6.2, 3.25, 0.18, darkWallMat, 0, 1.625, 2.15);
+
+  // Tiras LED neon en pared frontal
+  const purpleLedMat = new THREE.MeshStandardMaterial({
+    color: 0xb774ff,
+    emissive: 0x9b4dff,
+    emissiveIntensity: 2.2
+  });
+  const cyanLedMat = new THREE.MeshStandardMaterial({
+    color: 0x4de8ff,
+    emissive: 0x26d4ff,
+    emissiveIntensity: 2.0
+  });
+  addBox(officeGroup, 5.8, 0.05, 0.04, purpleLedMat, 0, 2.95, -2.09);
+  addBox(officeGroup, 5.8, 0.045, 0.04, cyanLedMat, 0, 1.15, -2.09);
+
+  // Cartel neon LOKAL ANDONI
+  const signMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.1, 0.52),
+    new THREE.MeshBasicMaterial({ map: getNeonSignTex('LOKAL ANDONI', '#111018', '#ff4488', '#ffd1e3') })
+  );
+  signMesh.position.set(0, 2.52, -2.09);
+  officeGroup.add(signMesh);
+
+  // Poster de Rat (con hitbox en la nariz)
+  const posterMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.76, 1.0),
+    new THREE.MeshStandardMaterial({ map: getPosterRatTex(), roughness: 0.75 })
+  );
+  posterMesh.position.set(-1.35, 1.88, -2.09);
+  officeGroup.add(posterMesh);
+
+  const noseHit = new THREE.Mesh(
+    new THREE.BoxGeometry(0.22, 0.22, 0.12),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+  );
+  noseHit.position.set(-1.35, 1.90, -2.04);
+  noseHit.userData.action = 'freddyNose';
+  officeGroup.add(noseHit);
+  interactables.push(noseHit);
+
+  // Cartel Normas del Lokal
+  const rulesMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.66, 0.78),
+    new THREE.MeshStandardMaterial({ map: getRulesTex(), roughness: 0.85 })
+  );
+  rulesMesh.position.set(1.38, 1.88, -2.09);
+  officeGroup.add(rulesMesh);
+
+  // Escritorio de control
+  const deskMat = new THREE.MeshStandardMaterial({ color: 0x24222b, roughness: 0.75 });
+  addBox(officeGroup, 3.8, 0.08, 1.05, deskMat, 0, 0.86, -1.42);
+  addBox(officeGroup, 3.4, 0.82, 0.82, darkWallMat, 0, 0.41, -1.48);
+
+  // 3 monitores retro sobre el escritorio
+  for (const [mx, mz, ry] of [[-1.35, -1.62, 0.25], [1.32, -1.60, -0.22], [1.46, -1.35, -0.45]]) {
+    addBox(officeGroup, 0.46, 0.36, 0.34, metalMat, mx, 1.08, mz, 0, ry, 0);
+    const scr = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.36, 0.25),
+      new THREE.MeshStandardMaterial({ color: 0x0b161a, emissive: 0x16424a, emissiveIntensity: 0.9 })
+    );
+    scr.position.set(mx + Math.sin(ry) * 0.175, 1.09, mz + Math.cos(ry) * 0.175);
+    scr.rotation.y = ry;
+    officeGroup.add(scr);
+  }
+
+  // Ventilador animado en el centro-derecha del escritorio
+  const fanGroup = new THREE.Group();
+  fanGroup.position.set(0.32, 0.90, -1.32);
+  officeGroup.add(fanGroup);
+  addBox(fanGroup, 0.24, 0.04, 0.22, metalMat, 0, 0.02, 0);
+  addBox(fanGroup, 0.06, 0.22, 0.06, metalMat, 0, 0.14, 0);
+  const fanCage = new THREE.Mesh(
+    new THREE.TorusGeometry(0.20, 0.015, 8, 24),
+    metalMat
+  );
+  fanCage.position.set(0, 0.30, 0);
+  fanGroup.add(fanCage);
+  const fanBlades = new THREE.Group();
+  fanBlades.position.set(0, 0.30, 0.01);
+  fanGroup.add(fanBlades);
+  for (let b = 0; b < 4; b++) {
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.17, 0.01), metalMat);
+    blade.rotation.z = (b * Math.PI) / 2;
+    blade.position.set(Math.sin(blade.rotation.z) * 0.09, Math.cos(blade.rotation.z) * 0.09, 0);
+    fanBlades.add(blade);
+  }
+
+  // Caja de Chocolate (clicable) con 5 tabletas
+  const chocoBoxGroup = new THREE.Group();
+  chocoBoxGroup.position.set(-0.45, 0.90, -1.30);
+  officeGroup.add(chocoBoxGroup);
+
+  const woodMat = new THREE.MeshStandardMaterial({ color: 0x5d371c, roughness: 0.8 });
+  addBox(chocoBoxGroup, 0.56, 0.20, 0.34, woodMat, 0, 0.10, 0);
+  const chocoLabel = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.46, 0.12),
+    new THREE.MeshBasicMaterial({ map: getLabelTex('CHOCO_BOX', 'CHOCOLATE', '#e8cfa4', '#3a1d0b', 38) })
+  );
+  chocoLabel.position.set(0, 0.10, 0.172);
+  chocoBoxGroup.add(chocoLabel);
+
+  const chocoBars = [];
+  const barColors = [0xd9b038, 0xc42b38, 0x4de8ff, 0x9b4dff, 0x39e663];
+  for (let cb = 0; cb < 5; cb++) {
+    const bar = new THREE.Group();
+    bar.position.set(-0.18 + cb * 0.09, 0.23, 0);
+    addBox(bar, 0.072, 0.10, 0.035, new THREE.MeshStandardMaterial({ color: barColors[cb], roughness: 0.5 }), 0, 0, 0);
+    addBox(bar, 0.062, 0.06, 0.03, new THREE.MeshStandardMaterial({ color: 0x4a2411, roughness: 0.7 }), 0, 0.07, 0);
+    chocoBoxGroup.add(bar);
+    chocoBars.push(bar);
+  }
+
+  const chocoHit = new THREE.Mesh(
+    new THREE.BoxGeometry(0.68, 0.44, 0.46),
+    new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+  );
+  chocoHit.position.set(0, 0.18, 0);
+  chocoHit.userData.action = 'chocoBox';
+  chocoBoxGroup.add(chocoHit);
+  interactables.push(chocoHit);
+
+  // Tarro de crema de cacao + lata energética
+  addBox(officeGroup, 0.16, 0.22, 0.16, new THREE.MeshStandardMaterial({ color: 0x3b1c0c, roughness: 0.7 }), -0.08, 1.01, -1.28);
+  addBox(officeGroup, 0.18, 0.04, 0.18, new THREE.MeshStandardMaterial({ color: 0xf2ede2, roughness: 0.6 }), -0.08, 1.13, -1.28);
+  const can = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.055, 0.055, 0.21, 12),
+    new THREE.MeshStandardMaterial({ color: 0x1a1e22, emissive: 0x124422, emissiveIntensity: 0.4 })
+  );
+  can.position.set(0.84, 1.005, -1.25);
+  officeGroup.add(can);
+
+  // Paredes laterales de oficina con puerta (Z: -1.1..0.3) y ventana (Z: -1.95..-1.25)
+  function buildSideWall(side) {
+    const x = side === 'left' ? -3.1 : 3.1;
+    // Pilar trasero junto a la puerta (Z: 0.3..2.15)
+    addBox(officeGroup, 0.18, 3.25, 1.85, wallMat, x, 1.625, 1.225);
+    // Dintel superior sobre puerta (Z: -1.1..0.3, Y: 2.35..3.25)
+    addBox(officeGroup, 0.18, 0.90, 1.40, wallMat, x, 2.80, -0.40);
+    // Pilar entre puerta y ventana (Z: -1.25..-1.1)
+    addBox(officeGroup, 0.18, 3.25, 0.15, wallMat, x, 1.625, -1.175);
+    // Pared debajo de ventana (Z: -2.2..-1.25, Y: 0..0.95)
+    addBox(officeGroup, 0.18, 0.95, 0.95, wallMat, x, 0.475, -1.725);
+    // Pared encima de ventana (Y: 2.15..3.25)
+    addBox(officeGroup, 0.18, 1.10, 0.95, wallMat, x, 2.70, -1.725);
+    // Pilar frontal junto a esquina (Z: -2.2..-1.95)
+    addBox(officeGroup, 0.18, 3.25, 0.25, wallMat, x, 1.625, -2.075);
+
+    // Cristal de ventana lateral
+    const winPane = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.20, 0.70), glassMat);
+    winPane.position.set(x, 1.55, -1.60);
+    officeGroup.add(winPane);
+
+    // Marco metalico de puerta
+    addBox(officeGroup, 0.22, 2.35, 0.08, metalMat, x, 1.175, -1.08);
+    addBox(officeGroup, 0.22, 2.35, 0.08, metalMat, x, 1.175, 0.28);
+    addBox(officeGroup, 0.22, 0.10, 1.44, metalMat, x, 2.35, -0.40);
+
+    // Puerta metalica deslizable
+    const doorGroup = new THREE.Group();
+    const doorMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.11, 2.34, 1.32),
+      new THREE.MeshStandardMaterial({ color: 0x3f4350, metalness: 0.75, roughness: 0.35 })
+    );
+    doorGroup.add(doorMesh);
+    for (let s = -0.8; s <= 0.8; s += 0.4) {
+      addBox(doorGroup, 0.125, 0.09, 1.28, new THREE.MeshStandardMaterial({ color: 0xd4a428, roughness: 0.5 }), 0, s, 0);
+    }
+    doorGroup.position.set(x, 3.50, -0.40); // abierta arriba
+    officeGroup.add(doorGroup);
+
+    // Panel fisico 3D de control (Puerta + Luz) junto a la puerta
+    const panel = new THREE.Group();
+    const px = side === 'left' ? -2.96 : 2.96;
+    panel.position.set(px, 1.36, 0.44);
+    panel.rotation.y = side === 'left' ? Math.PI / 2 - 0.22 : -Math.PI / 2 + 0.22;
+    officeGroup.add(panel);
+
+    addBox(panel, 0.44, 0.86, 0.10, metalMat, 0, 0, 0);
+
+    const doorBtnMat = new THREE.MeshStandardMaterial({
+      color: 0xc92a2a,
+      emissive: 0xc92a2a,
+      emissiveIntensity: 0.8,
+      roughness: 0.4
+    });
+    const doorBtn = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.08), doorBtnMat);
+    doorBtn.position.set(0, 0.18, 0.07);
+    panel.add(doorBtn);
+
+    const doorBtnLbl = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.24, 0.12),
+      new THREE.MeshBasicMaterial({ map: getLabelTex('BTN_DOOR', 'PUERTA', '#00000000', '#ffffff', 44), transparent: true })
+    );
+    doorBtnLbl.position.set(0, 0.18, 0.112);
+    panel.add(doorBtnLbl);
+
+    const doorHit = new THREE.Mesh(
+      new THREE.BoxGeometry(0.46, 0.40, 0.28),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+    );
+    doorHit.position.set(0, 0.18, 0.10);
+    doorHit.userData.action = side === 'left' ? 'leftDoor' : 'rightDoor';
+    panel.add(doorHit);
+    interactables.push(doorHit);
+
+    const lightBtnMat = new THREE.MeshStandardMaterial({
+      color: 0xd8dce6,
+      emissive: 0x333640,
+      emissiveIntensity: 0.3,
+      roughness: 0.35
+    });
+    const lightBtn = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.08), lightBtnMat);
+    lightBtn.position.set(0, -0.18, 0.07);
+    panel.add(lightBtn);
+
+    const lightBtnLbl = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.24, 0.12),
+      new THREE.MeshBasicMaterial({ map: getLabelTex('BTN_LIGHT', 'LUZ', '#00000000', '#181a20', 48), transparent: true })
+    );
+    lightBtnLbl.position.set(0, -0.18, 0.112);
+    panel.add(lightBtnLbl);
+
+    const lightHit = new THREE.Mesh(
+      new THREE.BoxGeometry(0.46, 0.40, 0.28),
+      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+    );
+    lightHit.position.set(0, -0.18, 0.10);
+    lightHit.userData.action = side === 'left' ? 'leftLight' : 'rightLight';
+    panel.add(lightHit);
+    interactables.push(lightHit);
+
+    const hallLight = new THREE.PointLight(0xfff1c4, 0, 6.5, 1.5);
+    hallLight.position.set(side === 'left' ? -3.85 : 3.85, 2.05, -0.55);
+    officeGroup.add(hallLight);
+
+    return { doorGroup, doorBtnMat, lightBtnMat, hallLight };
+  }
+
+  const leftSide = buildSideWall('left');
+  const rightSide = buildSideWall('right');
+
+  // =========================================================
+  // 2. SALAS DEL PLANO LOKAL ANDONI
+  // =========================================================
+
+  // --- CAM 1A: Zona Sofas + Tele + Consola (X: -5..5, Z: -24..-18) ---
+  const cam1aGroup = new THREE.Group();
+  scene.add(cam1aGroup);
+  addBox(cam1aGroup, 10, 3.25, 0.2, wallMat, 0, 1.625, -24.0);
+  addBox(cam1aGroup, 0.2, 3.25, 6.0, wallMat, -5.0, 1.625, -21.0);
+  addBox(cam1aGroup, 0.2, 3.25, 6.0, wallMat, 5.0, 1.625, -21.0);
+  // Tira LED morada fondo
+  addBox(cam1aGroup, 9.6, 0.06, 0.05, purpleLedMat, 0, 2.95, -23.88);
+  // Tele colgada proyectando luz azulada
+  addBox(cam1aGroup, 1.9, 1.15, 0.12, new THREE.MeshStandardMaterial({ color: 0x111218 }), 0, 2.15, -23.84);
+  const tvScreen = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.72, 0.98),
+    new THREE.MeshStandardMaterial({ color: 0x266cff, emissive: 0x2a7bff, emissiveIntensity: 2.2 })
+  );
+  tvScreen.position.set(0, 2.15, -23.77);
+  cam1aGroup.add(tvScreen);
+
+  const tvBlueLight = new THREE.PointLight(0x4a8eff, 2.6, 9.5, 1.4);
+  tvBlueLight.position.set(0, 2.1, -22.8);
+  cam1aGroup.add(tvBlueLight);
+
+  // Sofas oscuros en L
+  const sofaMat = new THREE.MeshStandardMaterial({ color: 0x2a233b, roughness: 0.85 });
+  addBox(cam1aGroup, 3.6, 0.45, 0.95, sofaMat, 0, 0.225, -23.2);
+  addBox(cam1aGroup, 3.6, 0.55, 0.22, sofaMat, 0, 0.65, -23.58);
+  addBox(cam1aGroup, 0.95, 0.45, 2.2, sofaMat, -2.6, 0.225, -21.7);
+  addBox(cam1aGroup, 0.22, 0.55, 2.2, sofaMat, -2.98, 0.65, -21.7);
+
+  // Mesa baja con consola emitiendo luz verde
+  addBox(cam1aGroup, 1.5, 0.36, 0.85, new THREE.MeshStandardMaterial({ color: 0x222026 }), 0.2, 0.18, -21.3);
+  addBox(cam1aGroup, 0.44, 0.10, 0.32, new THREE.MeshStandardMaterial({ color: 0x101218 }), 0.2, 0.41, -21.3);
+  const consoleLed = new THREE.Mesh(
+    new THREE.BoxGeometry(0.38, 0.03, 0.04),
+    new THREE.MeshStandardMaterial({ color: 0x29ff6e, emissive: 0x24ff66, emissiveIntensity: 3.0 })
+  );
+  consoleLed.position.set(0.2, 0.46, -21.14);
+  cam1aGroup.add(consoleLed);
+
+  const consoleGreenLight = new THREE.PointLight(0x28ff6e, 1.6, 4.5, 1.5);
+  consoleGreenLight.position.set(0.2, 0.72, -21.1);
+  cam1aGroup.add(consoleGreenLight);
+
+  // --- CAM 1B: Barra y Futbolin (X: -6..6, Z: -18..-9) ---
+  const cam1bGroup = new THREE.Group();
+  scene.add(cam1bGroup);
+  addBox(cam1bGroup, 0.2, 3.25, 9.0, wallMat, -6.0, 1.625, -13.5);
+  addBox(cam1bGroup, 0.2, 3.25, 9.0, wallMat, 6.0, 1.625, -13.5);
+  // Futbolin 3D en (-1.3, 0, -14.2)
+  const foosGroup = new THREE.Group();
+  foosGroup.position.set(-1.3, 0, -14.2);
+  cam1bGroup.add(foosGroup);
+  const woodDarkMat = new THREE.MeshStandardMaterial({ color: 0x4f2c16, roughness: 0.72 });
+  for (const [lx, lz] of [[-0.95, -0.52], [0.95, -0.52], [-0.95, 0.52], [0.95, 0.52]]) {
+    addBox(foosGroup, 0.12, 0.82, 0.12, metalMat, lx, 0.41, lz);
+  }
+  addBox(foosGroup, 2.2, 0.24, 1.24, woodDarkMat, 0, 0.90, 0);
+  addBox(
+    foosGroup, 1.98, 0.04, 1.04,
+    new THREE.MeshStandardMaterial({ color: 0x167838, roughness: 0.75 }),
+    0, 1.03, 0
+  );
+  addBox(foosGroup, 0.04, 0.05, 1.04, new THREE.MeshStandardMaterial({ color: 0xffffff }), 0, 1.04, 0);
+  const redTeam = new THREE.MeshStandardMaterial({ color: 0xd93636, roughness: 0.5 });
+  const blueTeam = new THREE.MeshStandardMaterial({ color: 0x2c6dff, roughness: 0.5 });
+  for (let r = 0; r < 6; r++) {
+    const rx = -0.75 + r * 0.30;
+    addBox(foosGroup, 0.025, 0.025, 1.56, metalMat, rx, 1.12, 0);
+    const pMat = r % 2 === 0 ? redTeam : blueTeam;
+    for (let p = -1; p <= 1; p++) {
+      addBox(foosGroup, 0.05, 0.14, 0.07, pMat, rx, 1.09, p * 0.28);
+    }
+  }
+  // Barra de bar a la derecha
+  addBox(cam1bGroup, 1.1, 1.08, 4.6, woodDarkMat, 4.2, 0.54, -13.6);
+  addBox(cam1bGroup, 1.28, 0.08, 4.8, deskMat, 4.15, 1.10, -13.6);
+  for (let s = 0; s < 4; s++) {
+    const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.74, 12), metalMat);
+    stool.position.set(3.2, 0.37, -15.0 + s * 0.95);
+    cam1bGroup.add(stool);
+  }
+  const cam1bLight = new THREE.PointLight(0xffcf8f, 1.9, 10.5, 1.5);
+  cam1bLight.position.set(0.2, 2.85, -13.8);
+  cam1bGroup.add(cam1bLight);
+
+  // --- CAM 1C: Rincon VIP (X: -11.5..-6, Z: -15..-9) ---
+  const cam1cGroup = new THREE.Group();
+  scene.add(cam1cGroup);
+  addBox(cam1cGroup, 5.5, 3.25, 0.2, wallMat, -8.75, 1.625, -15.0);
+  addBox(cam1cGroup, 0.2, 3.25, 6.0, wallMat, -11.5, 1.625, -12.0);
+  addBox(cam1cGroup, 5.5, 3.25, 0.2, wallMat, -8.75, 1.625, -9.0);
+  // Letrero VIP + cartel FUERA DE SERVICIO
+  const vipSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.3, 0.45),
+    new THREE.MeshBasicMaterial({ map: getNeonSignTex('RINCÓN VIP', '#160922', '#b354ff', '#f3c4ff') })
+  );
+  vipSign.position.set(-9.1, 2.75, -11.95);
+  cam1cGroup.add(vipSign);
+
+  // Cortinas moradas animadas por fases de Navajitas (stage 0..3)
+  const curtainMat = new THREE.MeshStandardMaterial({ color: 0x521d6b, roughness: 0.9 });
+  const leftCurtain = new THREE.Mesh(new THREE.BoxGeometry(1.9, 2.9, 0.14), curtainMat);
+  leftCurtain.position.set(-10.05, 1.45, -12.0);
+  const rightCurtain = new THREE.Mesh(new THREE.BoxGeometry(1.9, 2.9, 0.14), curtainMat);
+  rightCurtain.position.set(-8.15, 1.45, -12.0);
+  cam1cGroup.add(leftCurtain, rightCurtain);
+
+  const vipLight = new THREE.PointLight(0xb254ff, 2.0, 7.5, 1.5);
+  vipLight.position.set(-8.6, 2.75, -10.8);
+  cam1cGroup.add(vipLight);
+
+  // --- CAM 2A: Pasillo Banos Oeste (X: -6.5..-3.5, Z: -9..-3.5) ---
+  const cam2aGroup = new THREE.Group();
+  scene.add(cam2aGroup);
+  addBox(cam2aGroup, 0.2, 3.25, 5.5, wallMat, -6.5, 1.625, -6.25);
+  addBox(cam2aGroup, 0.2, 3.25, 5.5, wallMat, -3.5, 1.625, -6.25);
+  // Puertas WC laterales + cartel ASEOS
+  addBox(cam2aGroup, 0.12, 2.25, 1.05, new THREE.MeshStandardMaterial({ color: 0x262933 }), -6.38, 1.125, -7.2);
+  const wcSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.76, 0.34),
+    new THREE.MeshBasicMaterial({ map: getLabelTex('WC', 'ASEOS', '#141a24', '#8ce8ff', 44) })
+  );
+  wcSign.position.set(-6.36, 2.48, -7.2);
+  wcSign.rotation.y = Math.PI / 2;
+  cam2aGroup.add(wcSign);
+  const westHallLight = new THREE.PointLight(0x9fc4ff, 1.7, 8.0, 1.5);
+  westHallLight.position.set(-5.0, 2.85, -6.4);
+  cam2aGroup.add(westHallLight);
+
+  // --- CAM 2B: Esquina Nevera (X: -6.5..-3.1, Z: -3.5..2.1) ---
+  const cam2bGroup = new THREE.Group();
+  scene.add(cam2bGroup);
+  addBox(cam2bGroup, 0.2, 3.25, 5.6, wallMat, -6.5, 1.625, -0.7);
+  addBox(cam2bGroup, 3.4, 3.25, 0.2, wallMat, -4.8, 1.625, 2.1);
+  // Nevera iluminada con puerta de cristal y latas dentro
+  const fridgeGroup = new THREE.Group();
+  fridgeGroup.position.set(-5.85, 0, 1.25);
+  cam2bGroup.add(fridgeGroup);
+  addBox(fridgeGroup, 1.02, 2.10, 0.85, metalMat, 0, 1.05, 0);
+  const fridgeBackGlow = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.84, 1.78),
+    new THREE.MeshStandardMaterial({ color: 0xbef5ff, emissive: 0x5cd8ff, emissiveIntensity: 1.8 })
+  );
+  fridgeBackGlow.position.set(0, 1.08, -0.43);
+  fridgeBackGlow.rotation.y = Math.PI;
+  fridgeGroup.add(fridgeBackGlow);
+  // Botellas de colores dentro (visibles desde la camara mirando al sur)
+  const bottleColors = [0x29e35d, 0x3b8eff, 0xff4c5b, 0xffc83b];
+  for (let sh = 0; sh < 3; sh++) {
+    const sy = 0.55 + sh * 0.52;
+    addBox(fridgeGroup, 0.84, 0.04, 0.65, metalMat, 0, sy, 0);
+    for (let bt = 0; bt < 4; bt++) {
+      const bottle = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.055, 0.055, 0.24, 8),
+        new THREE.MeshStandardMaterial({
+          color: bottleColors[(sh + bt) % 4],
+          emissive: bottleColors[(sh + bt) % 4],
+          emissiveIntensity: 0.35
+        })
+      );
+      bottle.position.set(-0.28 + bt * 0.18, sy + 0.14, -0.18);
+      fridgeGroup.add(bottle);
+    }
+  }
+  const fridgeLight = new THREE.PointLight(0x88ebff, 2.0, 7.0, 1.5);
+  fridgeLight.position.set(-5.45, 1.45, 0.55);
+  cam2bGroup.add(fridgeLight);
+
+  // Poster en CAM 2B que cambia a Axular al activarse goldenFreddy.posterActive
+  const cam2bPosterMat = new THREE.MeshStandardMaterial({ map: getPosterRatTex(), roughness: 0.8 });
+  const cam2bPoster = new THREE.Mesh(new THREE.PlaneGeometry(0.82, 1.08), cam2bPosterMat);
+  cam2bPoster.position.set(-6.38, 1.72, -1.25);
+  cam2bPoster.rotation.y = Math.PI / 2;
+  cam2bGroup.add(cam2bPoster);
+
+  // --- CAM 4A: Pasillo Entrada Este (X: 3.5..6.5, Z: -9..-3.5) ---
+  const cam4aGroup = new THREE.Group();
+  scene.add(cam4aGroup);
+  addBox(cam4aGroup, 0.2, 3.25, 5.5, wallMat, 3.5, 1.625, -6.25);
+  addBox(cam4aGroup, 0.2, 3.25, 5.5, wallMat, 6.5, 1.625, -6.25);
+  // Puerta de salida a la calle al fondo
+  addBox(cam4aGroup, 1.65, 2.40, 0.14, metalMat, 5.0, 1.20, -8.85);
+  const exitSign = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.75, 0.28),
+    new THREE.MeshBasicMaterial({ map: getLabelTex('ENTRADA', 'ENTRADA', '#0c2414', '#4dff88', 40) })
+  );
+  exitSign.position.set(5.0, 2.65, -8.76);
+  cam4aGroup.add(exitSign);
+
+  // --- CAM 4B: Esquina Altavoz (X: 3.1..6.5, Z: -3.5..2.1) ---
+  const cam4bGroup = new THREE.Group();
+  scene.add(cam4bGroup);
+  addBox(cam4bGroup, 0.2, 3.25, 5.6, wallMat, 6.5, 1.625, -0.7);
+  addBox(cam4bGroup, 3.4, 3.25, 0.2, wallMat, 4.8, 1.625, 2.1);
+
+  // Altavoz grande de fiesta en la esquina
+  const speakerGroup = new THREE.Group();
+  speakerGroup.position.set(5.72, 0, 1.15);
+  speakerGroup.rotation.y = -Math.PI * 0.78;
+  cam4bGroup.add(speakerGroup);
+  addBox(speakerGroup, 0.98, 2.05, 0.78, new THREE.MeshStandardMaterial({ color: 0x121318, roughness: 0.75 }), 0, 1.025, 0);
+  const wooferRingMat = new THREE.MeshStandardMaterial({
+    color: 0xff3ec4,
+    emissive: 0xff28b8,
+    emissiveIntensity: 1.8
+  });
+  const wooferCones = [];
+  for (const wy of [0.64, 1.44]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.30, 0.028, 10, 24), wooferRingMat);
+    ring.position.set(0, wy, 0.40);
+    speakerGroup.add(ring);
+    const cone = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.28, 0.14, 0.10, 18),
+      new THREE.MeshStandardMaterial({ color: 0x262834, roughness: 0.6 })
+    );
+    cone.rotation.x = Math.PI / 2;
+    cone.position.set(0, wy, 0.36);
+    speakerGroup.add(cone);
+    wooferCones.push(cone);
+  }
+  const eastLight = new THREE.PointLight(0xffb8e6, 1.8, 9.5, 1.5);
+  eastLight.position.set(4.95, 2.65, -2.5);
+  cam4bGroup.add(eastLight);
+
+  // =========================================================
+  // 3. 7 CAMARAS DE SEGURIDAD CCTV (PerspectiveCamera)
+  // =========================================================
+  function makeCam(pos, target) {
+    const cam = new THREE.PerspectiveCamera(58, 1280 / 720, 0.1, 45);
+    cam.position.set(pos[0], pos[1], pos[2]);
+    cam.userData.baseTarget = new THREE.Vector3(target[0], target[1], target[2]);
+    cam.lookAt(cam.userData.baseTarget);
+    return cam;
+  }
+
+  const cameras = {
+    'CAM 1A': makeCam([-4.3, 2.75, -18.5], [0.5, 1.15, -22.2]),
+    'CAM 1B': makeCam([5.1, 2.8, -9.5], [-0.4, 0.95, -14.2]),
+    'CAM 1C': makeCam([-6.5, 2.55, -9.4], [-9.3, 1.15, -12.8]),
+    'CAM 2A': makeCam([-5.0, 2.65, -3.8], [-5.0, 1.1, -8.2]),
+    'CAM 2B': makeCam([-6.0, 2.58, -3.1], [-4.8, 1.05, 0.3]),
+    'CAM 4A': makeCam([5.0, 2.65, -3.8], [5.0, 1.1, -8.2]),
+    'CAM 4B': makeCam([6.0, 2.58, -3.1], [4.8, 1.05, 0.3])
+  };
+
+  // =========================================================
+  // 4. MODELOS 3D DE PERSONAJES EN EL MUNDO
+  // =========================================================
+  const characters = {
+    bonnie: createCharacterModel('bonnie'),
+    chica: createCharacterModel('chica'),
+    foxy: createCharacterModel('foxy'),
+    freddy: createCharacterModel('freddy'),
+    golden_freddy: createCharacterModel('golden_freddy')
+  };
+  for (const k of Object.keys(characters)) {
+    scene.add(characters[k]);
+  }
+
+  const spotCoords = {
+    bonnie: {
+      'CAM 1A': { x: -1.45, z: -22.0, ry: -0.35 },
+      'CAM 1B': { x: -2.95, z: -13.6, ry: 0.72 },
+      'CAM 2A': { x: -5.25, z: -6.5, ry: 0.12 },
+      'CAM 2B': { x: -4.65, z: -0.65, ry: -2.45 },
+      'LEFT_DOOR': { x: -3.68, z: -0.42, ry: Math.PI / 2 }
+    },
+    chica: {
+      'CAM 1A': { x: 1.75, z: -22.0, ry: -0.78 },
+      'CAM 1B': { x: 1.35, z: -12.8, ry: 0.55 },
+      'CAM 4A': { x: 5.25, z: -6.6, ry: -0.12 },
+      'CAM 4B': { x: 4.75, z: -0.75, ry: 2.45 },
+      'RIGHT_DOOR': { x: 3.68, z: -0.42, ry: -Math.PI / 2 }
+    },
+    freddy: {
+      'CAM 1A': { x: 0.15, z: -22.25, ry: -0.58 },
+      'CAM 1B': { x: 0.25, z: -15.6, ry: 0.45 },
+      'CAM 4A': { x: 4.60, z: -7.4, ry: 0.18 },
+      'CAM 4B': { x: 4.18, z: -1.55, ry: 2.15 }
+    }
+  };
+
+  let lastPosterAxular = false;
+
+  function updateWorld(state, ai, time) {
+    const isOutage = state.mode === 'POWER_OUTAGE';
+
+    // Luces y animacion de oficina
+    officeLight.intensity = isOutage ? 0 : 2.2;
+    if (!isOutage) {
+      fanBlades.rotation.z = -time * 18;
+    }
+
+    // Stock de 5 chocolates sobre el escritorio
+    const stock = typeof state.chocoStock === 'number' ? state.chocoStock : 5;
+    for (let i = 0; i < 5; i++) {
+      chocoBars[i].visible = !isOutage && i < stock;
+    }
+
+    // Puertas deslizantes (0 abierta Y=3.50, 1 cerrada Y=1.18)
+    const lAnim = state.leftDoorAnim || 0;
+    const rAnim = state.rightDoorAnim || 0;
+    leftSide.doorGroup.position.y = 3.50 - lAnim * 2.32;
+    rightSide.doorGroup.position.y = 3.50 - rAnim * 2.32;
+
+    // Luces de pasillo exteriores con parpadeo sutil
+    const leftLit = !isOutage && !!state.leftLightOn && Math.random() > 0.08;
+    const rightLit = !isOutage && !!state.rightLightOn && Math.random() > 0.08;
+    leftSide.hallLight.intensity = leftLit ? 5.2 : 0;
+    rightSide.hallLight.intensity = rightLit ? 5.2 : 0;
+
+    // Colores de botones fisicos 3D
+    function updateButtonMats(sideObj, doorClosed, lightOn, jammed) {
+      if (isOutage) {
+        sideObj.doorBtnMat.color.setHex(0x1b1518);
+        sideObj.doorBtnMat.emissive.setHex(0x000000);
+        sideObj.lightBtnMat.color.setHex(0x202228);
+        sideObj.lightBtnMat.emissive.setHex(0x000000);
+        return;
+      }
+      if (jammed) {
+        const blink = Math.sin(time * 16) > 0;
+        sideObj.doorBtnMat.color.setHex(blink ? 0x451212 : 0x1a0808);
+        sideObj.doorBtnMat.emissive.setHex(0xaa1111);
+        sideObj.doorBtnMat.emissiveIntensity = blink ? 1.2 : 0.25;
+        sideObj.lightBtnMat.color.setHex(0x3a2020);
+        sideObj.lightBtnMat.emissive.setHex(0x440808);
+        sideObj.lightBtnMat.emissiveIntensity = 0.4;
+      } else {
+        const dCol = doorClosed ? 0x1ec95b : 0xc92a2a;
+        sideObj.doorBtnMat.color.setHex(dCol);
+        sideObj.doorBtnMat.emissive.setHex(dCol);
+        sideObj.doorBtnMat.emissiveIntensity = 0.85;
+
+        sideObj.lightBtnMat.color.setHex(lightOn ? 0xffe45e : 0xd6d9e0);
+        sideObj.lightBtnMat.emissive.setHex(lightOn ? 0xffd02b : 0x22252e);
+        sideObj.lightBtnMat.emissiveIntensity = lightOn ? 1.25 : 0.25;
+      }
+    }
+    updateButtonMats(leftSide, state.leftDoorClosed, state.leftLightOn, state.jamLeft);
+    updateButtonMats(rightSide, state.rightDoorClosed, state.rightLightOn, state.jamRight);
+
+    // Pulso de woofers en el altavoz grande (CAM 4B)
+    const pulse = 1 + Math.sin(time * 9) * 0.06;
+    for (const cone of wooferCones) {
+      cone.scale.set(pulse, 1, pulse);
+    }
+
+    // Poster de Axular en CAM 2B
+    const posterActive = !!(ai && ai.goldenFreddy && ai.goldenFreddy.posterActive);
+    if (posterActive !== lastPosterAxular) {
+      lastPosterAxular = posterActive;
+      cam2bPosterMat.map = posterActive ? getPosterAxularTex() : getPosterRatTex();
+      cam2bPosterMat.needsUpdate = true;
+    }
+
+    // Cortinas del Rincon VIP segun fase de Foxy (0..3)
+    const foxy = ai ? ai.foxy : null;
+    const foxyStage = foxy ? (foxy.running ? 3 : foxy.stage) : 0;
+    const openFrac = foxyStage === 0 ? 0 : foxyStage === 1 ? 0.35 : foxyStage === 2 ? 0.72 : 0.88;
+    leftCurtain.position.x = -10.05 - openFrac * 0.88;
+    leftCurtain.scale.x = 1 - openFrac * 0.45;
+    rightCurtain.position.x = -8.15 + openFrac * 0.88;
+    rightCurtain.scale.x = 1 - openFrac * 0.45;
+
+    // Barrido automatico suave en las 7 camaras CCTV
+    const sweep = Math.sin(time * 0.55) * 0.85;
+    for (const camId of Object.keys(cameras)) {
+      const c = cameras[camId];
+      const bt = c.userData.baseTarget;
+      const sx = camId === 'CAM 2A' || camId === 'CAM 4A' ? sweep * 0.35 : sweep;
+      c.lookAt(bt.x + sx, bt.y, bt.z);
+    }
+
+    // Posicion y pose de cada personaje segun la IA
+    if (ai) {
+      // Andonicat (bonnie)
+      const bSpot = spotCoords.bonnie[ai.bonnie.location];
+      if (bSpot) {
+        characters.bonnie.visible = true;
+        characters.bonnie.position.set(bSpot.x, 0, bSpot.z);
+        characters.bonnie.rotation.y = bSpot.ry;
+        updateCharacterPose(characters.bonnie, 'bonnie', 'idle', time, 1);
+      } else {
+        characters.bonnie.visible = false;
+      }
+
+      // Joel (chica)
+      const cSpot = spotCoords.chica[ai.chica.location];
+      if (cSpot) {
+        characters.chica.visible = true;
+        characters.chica.position.set(cSpot.x, 0, cSpot.z);
+        characters.chica.rotation.y = cSpot.ry;
+        updateCharacterPose(characters.chica, 'chica', 'idle', time, 1);
+      } else {
+        characters.chica.visible = false;
+      }
+
+      // Rat (freddy) - o aparicion en puerta izquierda durante apagon
+      if (isOutage && state.outageFreddyVisible && (state.outageGlow || 0) > 0.05) {
+        characters.freddy.visible = true;
+        characters.freddy.position.set(-3.55, 0, -0.45);
+        characters.freddy.rotation.y = Math.PI / 2;
+        updateCharacterPose(characters.freddy, 'freddy', 'idle', time, state.outageGlow);
+      } else {
+        const fSpot = spotCoords.freddy[ai.freddy.location];
+        if (fSpot && !isOutage) {
+          characters.freddy.visible = true;
+          characters.freddy.position.set(fSpot.x, 0, fSpot.z);
+          characters.freddy.rotation.y = fSpot.ry;
+          updateCharacterPose(characters.freddy, 'freddy', 'idle', time, 1);
+        } else {
+          characters.freddy.visible = false;
+        }
+      }
+
+      // Navajitas (foxy) en CAM 1C o corriendo por CAM 2A
+      if (foxy && foxy.running) {
+        characters.foxy.visible = true;
+        const progress = Math.max(0, Math.min(1, 1 - foxy.runTimer / 2.6));
+        characters.foxy.position.set(-5.0, 0, -8.5 + progress * 4.2);
+        characters.foxy.rotation.y = 0;
+        updateCharacterPose(characters.foxy, 'foxy', 'running', time, 1);
+      } else {
+        characters.foxy.visible = true;
+        if (foxyStage === 0) {
+          characters.foxy.position.set(-9.1, 0, -13.1);
+          characters.foxy.rotation.y = 0.28;
+          updateCharacterPose(characters.foxy, 'foxy', 'idle', time, 1);
+        } else if (foxyStage === 1) {
+          characters.foxy.position.set(-9.1, 0, -12.35);
+          characters.foxy.rotation.y = 0.35;
+          updateCharacterPose(characters.foxy, 'foxy', 'peeking', time, 1);
+        } else {
+          characters.foxy.position.set(-8.85, 0, -11.45);
+          characters.foxy.rotation.y = 0.42;
+          updateCharacterPose(characters.foxy, 'foxy', 'idle', time, 1);
+        }
+      }
+
+      // Axular (golden_freddy) sentado dentro de la oficina
+      if (!isOutage && state.goldenFreddyInOffice) {
+        characters.golden_freddy.visible = true;
+        characters.golden_freddy.position.set(0, 0, -0.35);
+        characters.golden_freddy.rotation.y = 0;
+        updateCharacterPose(characters.golden_freddy, 'golden_freddy', 'seated', time, 1);
+      } else {
+        characters.golden_freddy.visible = false;
+      }
+    }
+  }
+
+  return {
+    scene,
+    cameras,
+    characters,
+    interactables,
+    updateWorld
+  };
+}

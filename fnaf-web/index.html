@@ -10,10 +10,17 @@
   <meta name="apple-mobile-web-app-title" content="Lokal Andoni">
   <meta name="format-detection" content="telephone=no">
   <title>5 Noches en Lokal Andoni</title>
-  <link rel="manifest" href="manifest.json?v=19">
+  <link rel="manifest" href="manifest.json?v=22">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=19">
+  <link rel="stylesheet" href="style.css?v=22">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./three.module.js"
+      }
+    }
+  </script>
 </head>
 <body>
   <div id="game-wrapper">
@@ -225,8 +232,17 @@
           </div>
         </div>
 
+        <!-- Barra de reposicion de chocolates y alucinacion -->
+        <div id="restock-banner" class="restock-banner hidden pointer-none">
+          <div id="restock-text" class="restock-text">AGARRANDO CHOCOLATES NUEVOS... 0%</div>
+          <div class="restock-track"><div id="restock-fill" class="restock-fill"></div></div>
+        </div>
+        <div id="hallucination-flash" class="hallucination-flash hidden pointer-none">IT'S ME</div>
+
         <!-- Overlay CCTV (visible solo cuando monitorOpen === true) -->
         <div id="cctv-overlay" class="cctv-overlay hidden pointer-none">
+          <div id="cctv-rec" class="cctv-rec"><span class="rec-dot">●</span> REC</div>
+          <div id="cctv-disrupted" class="cctv-disrupted hidden">- SEÑAL INTERRUMPIDA -</div>
           <div class="cctv-cam-header">
             <div id="cctv-cam-title" class="cctv-cam-title">CAM 1A — Zona Sofás</div>
             <div id="cctv-cam-subtitle" class="cctv-cam-subtitle">TRANSMISIÓN EN VIVO</div>
@@ -308,10 +324,21 @@
     </div>
   </div>
 
-  <!-- Orden estricto de carga (sin ES modules para soportar file:// directo) -->
-  <script src="audio.js?v=19"></script>
-  <script src="ai.js?v=19"></script>
-  <script src="renderer.js?v=19"></script>
-  <script src="engine.js?v=19"></script>
+  <!-- Carga modular Three.js + logica principal -->
+  <script src="audio.js?v=22"></script>
+  <script src="ai.js?v=22"></script>
+  <script src="engine.js?v=22"></script>
+  <script type="module">
+    import { Renderer3D } from './camera3d.js?v=22';
+    window.FNAF = window.FNAF || {};
+    window.FNAF.Renderer = Renderer3D;
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', function () {
+        if (window.FNAF.startApp) window.FNAF.startApp();
+      });
+    } else if (window.FNAF.startApp) {
+      window.FNAF.startApp();
+    }
+  </script>
 </body>
 </html>

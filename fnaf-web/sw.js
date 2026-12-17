@@ -1,11 +1,14 @@
-var CACHE_NAME = 'lokal-andoni-v20';
+var CACHE_NAME = 'lokal-andoni-v23';
 var ASSETS = [
   './',
   './index.html',
   './style.css',
   './audio.js',
   './ai.js',
-  './renderer.js',
+  './three.module.js',
+  './models3d.js',
+  './scene3d.js',
+  './camera3d.js',
   './engine.js',
   './manifest.json',
   './icon.svg',

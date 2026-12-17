@@ -177,9 +177,14 @@
       hudChoco: document.getElementById('hud-choco'),
       btnUseChoco: document.getElementById('btn-use-choco'),
       btnMonitorToggle: document.getElementById('btn-monitor-toggle'),
+      restockBanner: document.getElementById('restock-banner'),
+      restockText: document.getElementById('restock-text'),
+      restockFill: document.getElementById('restock-fill'),
+      hallucinationFlash: document.getElementById('hallucination-flash'),
 
       cctvCamTitle: document.getElementById('cctv-cam-title'),
       cctvCamSubtitle: document.getElementById('cctv-cam-subtitle'),
+      cctvDisrupted: document.getElementById('cctv-disrupted'),
 
       winClock: document.getElementById('win-clock'),
       winSubtitle: document.getElementById('win-subtitle'),
@@ -527,6 +532,34 @@
     this.audio.init();
     if (this.state !== STATES.PLAYING || this.monitorOpen) return false;
 
+    if (typeof this.renderer.raycastOffice === 'function') {
+      var hit = this.renderer.raycastOffice(clientX, clientY);
+      if (hit === 'leftDoor') {
+        this._toggleDoor('left');
+        return true;
+      } else if (hit === 'leftLight') {
+        this._toggleLight('left');
+        return true;
+      } else if (hit === 'rightDoor') {
+        this._toggleDoor('right');
+        return true;
+      } else if (hit === 'rightLight') {
+        this._toggleLight('right');
+        return true;
+      } else if (hit === 'freddyNose') {
+        this.audio.playNoseHonk();
+        return true;
+      } else if (hit === 'chocoBox') {
+        if (this.chocoStock <= 0) {
+          this._startChocoRestock();
+        } else {
+          this._useRolledChoco();
+        }
+        return true;
+      }
+      return false;
+    }
+
     var pt = this._clientToLogical(clientX, clientY);
     var boxes = this.renderer.getOfficeHitboxes(this.panOffset);
 
@@ -649,6 +682,11 @@
   GameEngine.prototype._updateCanvasCursor = function () {
     if (this.state !== STATES.PLAYING || this.monitorOpen) {
       this.canvas.style.cursor = 'default';
+      return;
+    }
+    if (typeof this.renderer.raycastOfficeNormalized === 'function') {
+      var hit = this.renderer.raycastOfficeNormalized(this.mouseNormX, this.mouseNormY);
+      this.canvas.style.cursor = hit ? 'pointer' : 'default';
       return;
     }
     var pt = {
@@ -802,7 +840,11 @@
     this.restocking = false;
     this.restockTimer = 0;
     this.fellAsleep = false;
-    this.renderer.smokeParticles = [];
+    if (typeof this.renderer.resetSmoke === 'function') {
+      this.renderer.resetSmoke();
+    } else {
+      this.renderer.smokeParticles = [];
+    }
 
     this.ai.reset(this.customLevels, this.isCustomNight);
 
@@ -1343,17 +1385,23 @@
 
   GameEngine.prototype._render = function () {
     if (this.state === STATES.MENU) {
-      this.renderer.renderMenuBackground(this.totalTime);
       if (this.galleryOpen) {
         this._renderModelsGallery();
       }
+      this.renderer.renderMenuBackground(this.totalTime);
       return;
     }
 
     if (this.state === STATES.NIGHT_INTRO) {
-      var ctx = this.canvas.getContext('2d');
-      ctx.fillStyle = '#000';
-      ctx.fillRect(0, 0, this.renderer.width, this.renderer.height);
+      if (typeof this.renderer.renderNightIntro === 'function') {
+        this.renderer.renderNightIntro();
+      } else {
+        var ctx = this.canvas.getContext('2d');
+        if (ctx) {
+          ctx.fillStyle = '#000';
+          ctx.fillRect(0, 0, this.renderer.width, this.renderer.height);
+        }
+      }
       return;
     }
 
@@ -1369,7 +1417,7 @@
     }
 
     if (this.state === STATES.GAME_OVER) {
-      this.renderer.renderGameOverBackground();
+      this.renderer.renderGameOverBackground(this.totalTime);
       return;
     }
 
@@ -1383,6 +1431,11 @@
     var chocoBurst = this.smokeAnim > 1.25 ? (this.smokeAnim - 1.25) / 0.55 : 0;
 
     if (this.state === STATES.PLAYING && this.monitorOpen) {
+      if (this.dom.cctvDisrupted) {
+        this.dom.cctvDisrupted.classList.toggle('hidden', !this.camDisrupted);
+      }
+      if (this.dom.restockBanner) this.dom.restockBanner.classList.add('hidden');
+      if (this.dom.hallucinationFlash) this.dom.hallucinationFlash.classList.add('hidden');
       this.renderer.renderCameraScene(
         {
           currentCam: this.currentCam,
@@ -1395,6 +1448,28 @@
         this.totalTime
       );
       return;
+    }
+
+    if (this.dom.restockBanner) {
+      var showRestock = this.state === STATES.PLAYING && this.restocking;
+      this.dom.restockBanner.classList.toggle('hidden', !showRestock);
+      if (showRestock) {
+        var rp = Math.max(0.02, 1 - this.restockTimer / RESTOCK_DURATION);
+        var pct = Math.min(100, Math.round(rp * 100));
+        if (this.dom.restockText) {
+          this.dom.restockText.textContent = 'AGARRANDO CHOCOLATES NUEVOS... ' + pct + '%';
+        }
+        if (this.dom.restockFill) {
+          this.dom.restockFill.style.width = pct + '%';
+        }
+      }
+    }
+    if (this.dom.hallucinationFlash) {
+      var showHallu = this.state === STATES.PLAYING && this.ai.goldenFreddy.inOffice && Math.random() < 0.24;
+      this.dom.hallucinationFlash.classList.toggle('hidden', !showHallu);
+      if (showHallu) {
+        this.dom.hallucinationFlash.textContent = Math.random() < 0.6 ? 'DAME CHOCOLATE' : "IT'S ME";
+      }
     }
 
     // Oficina (PLAYING sin monitor o POWER_OUTAGE)
@@ -1429,7 +1504,8 @@
   window.FNAF.STATES = STATES;
   window.FNAF.GameEngine = GameEngine;
 
-  window.addEventListener('DOMContentLoaded', function () {
+  window.FNAF.startApp = function () {
+    if (window.FNAF.game) return;
     window.FNAF.game = new GameEngine();
 
     // Registro seguro de Service Worker para PWA (solo en HTTPS o localhost, sin errores en file://)
@@ -1450,6 +1526,12 @@
       navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(function (reg) {
         if (reg && reg.update) reg.update().catch(function () {});
       }).catch(function () {});
+    }
+  };
+
+  window.addEventListener('DOMContentLoaded', function () {
+    if (window.FNAF.Renderer) {
+      window.FNAF.startApp();
     }
   });
 })();

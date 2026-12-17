@@ -83,7 +83,8 @@
       name: 'Rat',
       location: 'CAM 1A',
       timer: 0,
-      interval: 4.05,
+      interval: 5.4,
+      moveCooldown: 0,
       inOffice: false,
       attackWait: 0,
       readyToSneak: false
@@ -127,17 +128,24 @@
     }
 
     // Si Freddy esta en CAM 4B mirando la esquina y el jugador abre otra camara sin cerrar la puerta derecha,
-    // Freddy se cuela silenciosamente en la oficina.
+    // tiene una probabilidad escalada a su nivel de IA de colarse en la oficina.
+    var freddyLvlOpen = this._effectiveLevel('freddy');
     if (
       this.freddy.location === 'CAM 4B' &&
       !this.freddy.inOffice &&
       gameState.currentCam !== 'CAM 4B' &&
       !gameState.rightDoorClosed &&
-      this._effectiveLevel('freddy') > 0
+      this.freddy.moveCooldown <= 0 &&
+      freddyLvlOpen > 0
     ) {
-      this.freddy.inOffice = true;
-      this.freddy.location = 'OFFICE_FREDDY_IN';
-      this.freddy.attackWait = 0;
+      if (this._rollSuccess(Math.max(1, Math.floor(freddyLvlOpen * 0.5)))) {
+        this.freddy.inOffice = true;
+        this.freddy.location = 'OFFICE_FREDDY_IN';
+        this.freddy.attackWait = 0;
+        this.audio.playFreddyLaugh();
+      } else {
+        this.freddy.moveCooldown = 4.0;
+      }
     }
   };
 
@@ -185,17 +193,24 @@
     }
 
     // Si Freddy esta en CAM 4B y el jugador cambia a otra camara con puerta derecha abierta
+    var freddyLvlView = this._effectiveLevel('freddy');
     if (
       this.freddy.location === 'CAM 4B' &&
       !this.freddy.inOffice &&
       camId !== 'CAM 4B' &&
       gameState.monitorOpen &&
       !gameState.rightDoorClosed &&
-      this._effectiveLevel('freddy') > 0
+      this.freddy.moveCooldown <= 0 &&
+      freddyLvlView > 0
     ) {
-      this.freddy.inOffice = true;
-      this.freddy.location = 'OFFICE_FREDDY_IN';
-      this.freddy.attackWait = 0;
+      if (this._rollSuccess(Math.max(1, Math.floor(freddyLvlView * 0.5)))) {
+        this.freddy.inOffice = true;
+        this.freddy.location = 'OFFICE_FREDDY_IN';
+        this.freddy.attackWait = 0;
+        this.audio.playFreddyLaugh();
+      } else {
+        this.freddy.moveCooldown = 4.0;
+      }
     }
   };
 
@@ -419,6 +434,12 @@
     // Regla principal de Freddy: NUNCA se mueve si el jugador lo esta mirando directamente en la camara
     var beingWatched = gameState.monitorOpen && gameState.currentCam === fr.location;
     if (beingWatched) {
+      fr.moveCooldown = Math.max(fr.moveCooldown, 2.5);
+      return;
+    }
+
+    if (fr.moveCooldown > 0) {
+      fr.moveCooldown = Math.max(0, fr.moveCooldown - dt);
       return;
     }
 
@@ -451,13 +472,16 @@
         fr.inOffice = true;
         fr.location = 'OFFICE_FREDDY_IN';
         fr.attackWait = 0;
-      } else if (gameState.rightDoorClosed && Math.random() < 0.35) {
+        this.audio.playFreddyLaugh();
+      } else if (gameState.rightDoorClosed && Math.random() < 0.5) {
         // Si la puerta derecha esta cerrada durante su intento, retrocede a CAM 4A
         fr.location = 'CAM 4A';
       }
     }
 
     if (oldLoc !== fr.location) {
+      var lvl = this._effectiveLevel('freddy');
+      fr.moveCooldown = Math.max(4.5, 16.0 - lvl * 0.6);
       this._triggerDisruptIfWatched(oldLoc, fr.location, gameState);
       this.audio.playFreddyLaugh();
     }
