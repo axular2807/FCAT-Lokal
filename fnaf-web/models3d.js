@@ -221,7 +221,7 @@ export function createCharacterModel(id) {
   const bodyScaleW = isBonnie || isGolden ? 0.88 : isFreddy ? 1.06 : 0.96;
   const heightScale = isFoxy ? 1.07 : isGolden ? 0.98 : 1.0;
 
-  const skinColor = isBonnie ? 0xe0b694 : isGolden ? 0xe5d2be : isFoxy ? 0xd4a47e : 0xdcb392;
+  const skinColor = isBonnie ? 0xe0b694 : isGolden ? 0xe3bfa5 : isFoxy ? 0xd4a47e : 0xdcb392;
   const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.72 });
 
   const bodyGroup = new THREE.Group();
@@ -286,13 +286,77 @@ export function createCharacterModel(id) {
     shirtV.position.set(0, 1.17, 0.01);
     bodyGroup.add(shirtV);
 
+    // Chain de diamantes + colgante iced-out
+    const chainSilverMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.9, roughness: 0.18 });
+    const diamondMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xbff2ff,
+      emissiveIntensity: 2.2,
+      metalness: 0.85,
+      roughness: 0.08
+    });
+
     const chain = new THREE.Mesh(
-      new THREE.TorusGeometry(0.08, 0.01, 8, 16, Math.PI),
-      new THREE.MeshStandardMaterial({ color: 0xd4d8e2, metalness: 0.8, roughness: 0.25 })
+      new THREE.TorusGeometry(0.115, 0.013, 10, 24, Math.PI),
+      chainSilverMat
     );
-    chain.position.set(0, 1.38, 0.13);
+    chain.position.set(0, 1.37, 0.142);
     chain.rotation.z = Math.PI;
     bodyGroup.add(chain);
+
+    for (let d = 0; d < 13; d++) {
+      const ang = Math.PI + (d / 12) * Math.PI;
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.017, 0), diamondMat);
+      gem.position.set(Math.cos(ang) * 0.115, 1.37 + Math.sin(ang) * 0.115, 0.153);
+      gem.scale.set(1.0, 1.0, 0.65);
+      bodyGroup.add(gem);
+    }
+
+    const pendantGroup = new THREE.Group();
+    pendantGroup.position.set(0, 1.245, 0.152);
+    bodyGroup.add(pendantGroup);
+
+    const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.088, 0.016), chainSilverMat);
+    pendantGroup.add(bezel);
+
+    const mainDiamond = new THREE.Mesh(new THREE.OctahedronGeometry(0.036, 0), diamondMat);
+    mainDiamond.scale.set(0.9, 1.25, 0.55);
+    mainDiamond.position.z = 0.010;
+    pendantGroup.add(mainDiamond);
+
+    for (const [gx, gy] of [[-0.026, 0.030], [0.026, 0.030], [-0.026, -0.030], [0.026, -0.030]]) {
+      const sideGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.011, 0), diamondMat);
+      sideGem.position.set(gx, gy, 0.011);
+      pendantGroup.add(sideGem);
+    }
+  } else if (isGolden) {
+    // Capucha plegada alrededor del cuello, ojales metalicos y cordones de sudadera negra
+    const hoodieCollarMat = new THREE.MeshStandardMaterial({ color: 0x111216, roughness: 0.9 });
+    const backHoodFold = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.24), hoodieCollarMat);
+    backHoodFold.position.set(0, 1.435, -0.06);
+    bodyGroup.add(backHoodFold);
+
+    for (const side of [-1, 1]) {
+      const sideFold = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.24), hoodieCollarMat);
+      sideFold.position.set(side * 0.145, 1.42, 0.02);
+      sideFold.rotation.z = side * 0.22;
+      bodyGroup.add(sideFold);
+
+      const eyelet = new THREE.Mesh(
+        new THREE.TorusGeometry(0.011, 0.003, 6, 12),
+        new THREE.MeshStandardMaterial({ color: 0x9aa2b2, metalness: 0.85, roughness: 0.25 })
+      );
+      eyelet.position.set(side * 0.056, 1.375, 0.136);
+      bodyGroup.add(eyelet);
+
+      const cord = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.006, 0.006, 0.24, 6),
+        new THREE.MeshStandardMaterial({ color: 0x22242c, roughness: 0.85 })
+      );
+      cord.position.set(side * 0.068, 1.25, 0.142);
+      cord.rotation.z = side * -0.10;
+      bodyGroup.add(cord);
+    }
   }
 
   const shoulderY = 1.39;
@@ -525,55 +589,105 @@ export function createCharacterModel(id) {
     browR.rotation.z = 0.06;
   } else if (isGolden) {
     eyeColor = 0xffe66b;
-    // Gorro de lana del Chelsea azul con doblez y escudo
-    const beanieMat = new THREE.MeshStandardMaterial({ map: getChelseaBeanieTex(), roughness: 0.86 });
-    const beanieDome = new THREE.Mesh(
-      new THREE.SphereGeometry(0.198, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56),
-      beanieMat
-    );
-    beanieDome.position.set(0, 0.095, 0);
-    beanieDome.rotation.y = -Math.PI * 0.5;
-    headGroup.add(beanieDome);
+    // Rasgos faciales fieles a la referencia: mandibula marcada, orejas con piercing, cejas pobladas, morritos y flequillo despeinado oscuro
 
-    const cuff = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.196, 0.198, 0.10, 14),
-      beanieMat
-    );
-    cuff.position.set(0, 0.105, 0);
-    cuff.rotation.y = -Math.PI * 0.5;
-    headGroup.add(cuff);
+    // Mandibula definida + punta nasal ligeramente rosada
+    const jawAccent = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.06, 0.24), skinMat);
+    jawAccent.position.set(0, -0.155, 0.015);
+    headGroup.add(jawAccent);
 
-    const pom = new THREE.Mesh(
-      new THREE.SphereGeometry(0.045, 8, 8),
-      new THREE.MeshStandardMaterial({ color: 0x0c45a8, roughness: 0.9 })
+    const noseTip = new THREE.Mesh(
+      new THREE.SphereGeometry(0.024, 8, 8),
+      new THREE.MeshStandardMaterial({ color: 0xdca596, roughness: 0.72 })
     );
-    pom.position.set(0, 0.30, 0);
-    headGroup.add(pom);
+    noseTip.position.set(0, -0.025, 0.165);
+    headGroup.add(noseTip);
 
-    // Pelo marron asomando por debajo del gorro (frente, sienes y nuca)
-    const brownHair = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.85 });
-    const brownHairDark = new THREE.MeshStandardMaterial({ color: 0x462b17, roughness: 0.88 });
-    const axHairBack = new THREE.Mesh(new THREE.BoxGeometry(0.335, 0.19, 0.11), brownHairDark);
-    axHairBack.position.set(0, 0.01, -0.135);
+    // Orejas + pendiente negro en oreja izquierda
+    for (const side of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.088, 0.055), skinMat);
+      ear.position.set(side * 0.168, -0.005, 0.0);
+      headGroup.add(ear);
+    }
+    const stud = new THREE.Mesh(
+      new THREE.SphereGeometry(0.011, 8, 8),
+      new THREE.MeshStandardMaterial({ color: 0x0c0c10, roughness: 0.3, metalness: 0.4 })
+    );
+    stud.position.set(-0.175, -0.044, 0.014);
+    headGroup.add(stud);
+
+    // Cejas pobladas oscuras ligeramente fruncidas
+    browL.scale.set(1.22, 1.65, 1.15);
+    browR.scale.set(1.22, 1.65, 1.15);
+    browL.position.y = 0.058;
+    browR.position.y = 0.058;
+    browL.rotation.z = -0.06;
+    browR.rotation.z = 0.06;
+
+    // Boca con gesto de morritos rosados-rojizos
+    mouth.visible = false;
+    const upperLip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.088, 0.022, 0.032),
+      new THREE.MeshStandardMaterial({ color: 0xc86460, roughness: 0.62 })
+    );
+    upperLip.position.set(0, -0.081, 0.158);
+    const lowerLip = new THREE.Mesh(
+      new THREE.BoxGeometry(0.076, 0.024, 0.030),
+      new THREE.MeshStandardMaterial({ color: 0xb85250, roughness: 0.64 })
+    );
+    lowerLip.position.set(0, -0.097, 0.157);
+    const lipCrease = new THREE.Mesh(
+      new THREE.BoxGeometry(0.072, 0.005, 0.034),
+      new THREE.MeshStandardMaterial({ color: 0x6b2c2a, roughness: 0.85 })
+    );
+    lipCrease.position.set(0, -0.089, 0.160);
+    headGroup.add(upperLip, lowerLip, lipCrease);
+
+    // Pelo castaño oscuro con flequillo desfilado cayendo sobre la frente
+    const axHairMat = new THREE.MeshStandardMaterial({ color: 0x261b14, roughness: 0.82 });
+    const axHairHiMat = new THREE.MeshStandardMaterial({ color: 0x38281d, roughness: 0.78 });
+
+    const axHairTop = new THREE.Mesh(new THREE.BoxGeometry(0.345, 0.115, 0.34), axHairMat);
+    axHairTop.position.set(0, 0.168, -0.005);
+    headGroup.add(axHairTop);
+
+    const axTopLayer = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.045, 0.28), axHairHiMat);
+    axTopLayer.position.set(0, 0.215, 0.01);
+    headGroup.add(axTopLayer);
+
+    const axHairBack = new THREE.Mesh(new THREE.BoxGeometry(0.335, 0.18, 0.10), axHairMat);
+    axHairBack.position.set(0, 0.055, -0.135);
     headGroup.add(axHairBack);
 
-    const axBangSpots = [
-      [-0.10, 0.072, 0.148, 0.044],
-      [-0.035, 0.078, 0.158, 0.048],
-      [0.035, 0.076, 0.160, 0.046],
-      [0.10, 0.070, 0.148, 0.044]
-    ];
-    for (let b = 0; b < axBangSpots.length; b++) {
-      const [bx, by, bz, br] = axBangSpots[b];
-      const tuft = new THREE.Mesh(new THREE.SphereGeometry(br, 8, 8), b % 2 === 0 ? brownHair : brownHairDark);
-      tuft.scale.set(1.05, 0.78, 0.85);
-      tuft.position.set(bx, by, bz);
-      headGroup.add(tuft);
-    }
     for (const side of [-1, 1]) {
-      const sideLock = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.15, 0.14), brownHairDark);
-      sideLock.position.set(side * 0.16, 0.015, 0.04);
-      headGroup.add(sideLock);
+      const sideTrim = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.105, 0.15), axHairMat);
+      sideTrim.position.set(side * 0.162, 0.085, 0.02);
+      headGroup.add(sideTrim);
+    }
+
+    // 11 mechones afilados cayendo hacia las cejas
+    const strands = [
+      [-0.135, 0.112, 0.146, 0.024, 0.105, 0.18],
+      [-0.105, 0.106, 0.155, 0.026, 0.115, 0.08],
+      [-0.075, 0.102, 0.158, 0.028, 0.125, -0.06],
+      [-0.048, 0.098, 0.160, 0.024, 0.120, 0.12],
+      [-0.020, 0.104, 0.162, 0.029, 0.115, -0.10],
+      [0.008, 0.096, 0.162, 0.026, 0.130, 0.05],
+      [0.036, 0.102, 0.160, 0.028, 0.118, 0.14],
+      [0.064, 0.098, 0.158, 0.025, 0.126, -0.08],
+      [0.092, 0.104, 0.156, 0.027, 0.115, 0.06],
+      [0.118, 0.110, 0.150, 0.023, 0.108, -0.14],
+      [0.140, 0.116, 0.144, 0.022, 0.100, -0.20]
+    ];
+    for (let s = 0; s < strands.length; s++) {
+      const [sx, sy, sz, sr, slen, rz] = strands[s];
+      const strand = new THREE.Mesh(
+        new THREE.ConeGeometry(sr, slen, 6),
+        s % 3 === 1 ? axHairHiMat : axHairMat
+      );
+      strand.position.set(sx, sy, sz);
+      strand.rotation.set(Math.PI + 0.18, 0, rz);
+      headGroup.add(strand);
     }
   }
 

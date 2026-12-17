@@ -131,23 +131,43 @@ function getPosterAxularTex() {
     ctx.font = 'bold 28px monospace';
     ctx.textAlign = 'center';
     ctx.fillText('IT\'S ME', w / 2, 46);
-    ctx.fillStyle = '#0c45a8';
-    ctx.beginPath();
-    ctx.arc(w / 2, 142, 54, Math.PI, 0);
-    ctx.fill();
-    ctx.fillStyle = '#e5d2be';
+    ctx.fillStyle = '#e3bfa5';
     ctx.beginPath();
     ctx.arc(w / 2, 162, 46, 0, Math.PI * 2);
     ctx.fill();
+    // Flequillo oscuro despeinado y cejas pobladas
+    ctx.fillStyle = '#261b14';
+    ctx.beginPath();
+    ctx.arc(w / 2, 134, 48, Math.PI, 0);
+    ctx.fill();
+    for (let s = -3; s <= 3; s++) {
+      ctx.beginPath();
+      ctx.moveTo(w / 2 + s * 12 - 6, 130);
+      ctx.lineTo(w / 2 + s * 12, 149 + (s % 2) * 5);
+      ctx.lineTo(w / 2 + s * 12 + 6, 130);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#181412';
+    ctx.fillRect(92, 146, 28, 6);
+    ctx.fillRect(136, 146, 28, 6);
     ctx.fillStyle = '#000';
-    ctx.fillRect(96, 150, 22, 14);
-    ctx.fillRect(138, 150, 22, 14);
+    ctx.fillRect(96, 154, 22, 14);
+    ctx.fillRect(138, 154, 22, 14);
     ctx.fillStyle = '#ffe66b';
-    ctx.fillRect(104, 154, 8, 8);
-    ctx.fillRect(146, 154, 8, 8);
+    ctx.fillRect(104, 158, 8, 8);
+    ctx.fillRect(146, 158, 8, 8);
+    // Morritos
+    ctx.fillStyle = '#c86460';
+    ctx.fillRect(114, 186, 28, 10);
+    // Cuello de sudadera negra + cordones
+    ctx.fillStyle = '#111216';
+    ctx.fillRect(72, 214, 112, 60);
+    ctx.fillStyle = '#333642';
+    ctx.fillRect(112, 218, 4, 34);
+    ctx.fillRect(140, 218, 4, 34);
     ctx.fillStyle = '#ff4444';
     ctx.font = 'bold 22px monospace';
-    ctx.fillText('DAME CHOCO', w / 2, 296);
+    ctx.fillText('DAME CHOCO', w / 2, 298);
   });
 }
 
