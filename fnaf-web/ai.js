@@ -348,7 +348,7 @@
     return { ok: true, powerCost: 1.0 };
   };
 
-  AIManager.prototype.sinLlaveOpenSlit = function (gameState) {
+  AIManager.prototype.sinLlaveOpenSlit = function () {
     if (this._effectiveLevel('sinLlave') <= 0) {
       return { ok: false };
     }
@@ -357,43 +357,21 @@
     this.sinLlave.slitOpenTimer = 1.6;
     this.audio.playChismiSlit();
 
-    var chicaEnteredDoor = false;
     var triggeredAlert = false;
 
     if (this.chica.location === 'CAM 3') {
-      this.chica.location = 'CAM 4A';
-      this.audio.playFootsteps(0.55, 0.14);
-      triggeredAlert = true;
-    } else if (this.chica.location === 'CAM 4A') {
       this.chica.location = 'CAM 4B';
-      this.audio.playFootsteps(0.65, 0.16);
-      triggeredAlert = true;
-    } else if (this.chica.location === 'CAM 4B') {
-      this.chica.location = 'RIGHT_DOOR';
-      this.audio.playFootsteps(0.75, 0.22);
-      chicaEnteredDoor = true;
+      this.audio.playFootsteps(0.65, 0.18);
       triggeredAlert = true;
     }
 
     if (this.freddy.location === 'CAM 3') {
-      this.freddy.location = 'CAM 4A';
-      this.audio.playFreddyLaugh();
-      triggeredAlert = true;
-    } else if (this.freddy.location === 'CAM 4A') {
       this.freddy.location = 'CAM 4B';
-      this.audio.playFreddyLaugh();
-      triggeredAlert = true;
-    } else if (this.freddy.location === 'CAM 4B' && !this.freddy.inOffice) {
-      if (gameState && !gameState.rightDoorClosed) {
-        this.freddy.inOffice = true;
-        this.freddy.location = 'OFFICE_FREDDY_IN';
-        this.freddy.attackWait = 0;
-      }
       this.audio.playFreddyLaugh();
       triggeredAlert = true;
     }
 
-    return { ok: true, chicaEnteredDoor: chicaEnteredDoor, triggeredAlert: triggeredAlert };
+    return { ok: true, chicaEnteredDoor: false, triggeredAlert: triggeredAlert };
   };
 
   AIManager.prototype._updateBonnie = function (dt, gameState, result) {

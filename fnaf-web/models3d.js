@@ -201,17 +201,45 @@ function createEyes(headGroup, y, z, sep, colorHex) {
   return { eyes, eyeHalos, eyeMat, haloMat };
 }
 
-function addShoeAndLeg(parent, x, hipY, legLen, pantMat, shoeColor, pantWidth, isBaggy) {
+function addShoeAndLeg(parent, x, hipY, legLen, pantMat, shoeColor, pantWidth, isBaggy, shortsSkinMat = null) {
   const legPivot = new THREE.Group();
   legPivot.position.set(x, hipY, 0);
 
-  const legGeo = isBaggy
-    ? new THREE.CylinderGeometry(pantWidth * 1.18, pantWidth * 1.28, legLen, 10)
-    : new THREE.CylinderGeometry(pantWidth, pantWidth * 0.86, legLen, 10);
-  const legMesh = new THREE.Mesh(legGeo, pantMat);
-  legMesh.position.y = -legLen * 0.5;
-  legMesh.castShadow = true;
-  legPivot.add(legMesh);
+  if (shortsSkinMat) {
+    const shortLen = legLen * 0.36;
+    const shortMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(pantWidth * 1.12, pantWidth * 1.06, shortLen, 10),
+      pantMat
+    );
+    shortMesh.position.y = -shortLen * 0.5;
+    shortMesh.castShadow = true;
+    legPivot.add(shortMesh);
+
+    const bareLen = legLen * 0.46;
+    const bareMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(pantWidth * 0.72, pantWidth * 0.64, bareLen, 10),
+      shortsSkinMat
+    );
+    bareMesh.position.y = -shortLen - bareLen * 0.46;
+    legPivot.add(bareMesh);
+
+    const sockLen = legLen * 0.24;
+    const sockMat = new THREE.MeshStandardMaterial({ color: 0xf4f6fa, roughness: 0.75 });
+    const sockMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(pantWidth * 0.74, pantWidth * 0.70, sockLen, 10),
+      sockMat
+    );
+    sockMesh.position.y = -legLen + sockLen * 0.5 + 0.04;
+    legPivot.add(sockMesh);
+  } else {
+    const legGeo = isBaggy
+      ? new THREE.CylinderGeometry(pantWidth * 1.18, pantWidth * 1.28, legLen, 10)
+      : new THREE.CylinderGeometry(pantWidth, pantWidth * 0.86, legLen, 10);
+    const legMesh = new THREE.Mesh(legGeo, pantMat);
+    legMesh.position.y = -legLen * 0.5;
+    legMesh.castShadow = true;
+    legPivot.add(legMesh);
+  }
 
   const shoeMat = new THREE.MeshStandardMaterial({ color: shoeColor, roughness: 0.7 });
   const soleMat = new THREE.MeshStandardMaterial({ color: 0xe6e8ee, roughness: 0.8 });
@@ -316,10 +344,10 @@ export function createCharacterModel(id) {
     pantMat = new THREE.MeshStandardMaterial({ color: 0x181a22, roughness: 0.82 });
     shoeColor = 0xc93535;
   } else if (isSinLlave) {
-    torsoMat = new THREE.MeshStandardMaterial({ color: 0xe2e5ec, roughness: 0.82 });
-    sleeveMat = new THREE.MeshStandardMaterial({ color: 0xe2e5ec, roughness: 0.82 });
-    pantMat = new THREE.MeshStandardMaterial({ color: 0x1b1e26, roughness: 0.86 });
-    shoeColor = 0xdce2ef;
+    torsoMat = new THREE.MeshStandardMaterial({ color: 0xf6d32d, roughness: 0.78 });
+    sleeveMat = new THREE.MeshStandardMaterial({ color: 0xf6d32d, roughness: 0.78 });
+    pantMat = new THREE.MeshStandardMaterial({ color: 0x1b3466, roughness: 0.82 });
+    shoeColor = 0x3e9ef5;
   } else {
     torsoMat = new THREE.MeshStandardMaterial({ color: 0x121318, roughness: 0.88 });
     sleeveMat = new THREE.MeshStandardMaterial({ color: 0x121318, roughness: 0.88 });
@@ -329,8 +357,8 @@ export function createCharacterModel(id) {
 
   const hipY = 0.82;
   const legLen = 0.82;
-  const leftLeg = addShoeAndLeg(bodyGroup, -0.14, hipY, legLen, pantMat, shoeColor, 0.088, isGolden);
-  const rightLeg = addShoeAndLeg(bodyGroup, 0.14, hipY, legLen, pantMat, shoeColor, 0.088, isGolden);
+  const leftLeg = addShoeAndLeg(bodyGroup, -0.14, hipY, legLen, pantMat, shoeColor, 0.088, isGolden, isSinLlave ? skinMat : null);
+  const rightLeg = addShoeAndLeg(bodyGroup, 0.14, hipY, legLen, pantMat, shoeColor, 0.088, isGolden, isSinLlave ? skinMat : null);
 
   // Pelvis + Torso
   const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.24), pantMat);
@@ -426,20 +454,29 @@ export function createCharacterModel(id) {
       crossGroup.add(cg);
     }
   } else if (isSinLlave) {
-    // Sudadera blanca con capucha plegada, mochila oscura a la espalda y correas
-    const whiteFoldMat = new THREE.MeshStandardMaterial({ color: 0xd6dae2, roughness: 0.84 });
-    const backHood = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.12, 0.22), whiteFoldMat);
-    backHood.position.set(0, 1.43, -0.055);
-    bodyGroup.add(backHood);
+    // Ropa de Nobita: cuello blanco de polo con solapas y botones + mochila oscura con correas
+    const collarMat = new THREE.MeshStandardMaterial({ color: 0xf5f7fb, roughness: 0.75 });
+    const neckCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.125, 0.055, 12), collarMat);
+    neckCollar.position.set(0, 1.43, 0.01);
+    bodyGroup.add(neckCollar);
+
+    const placket = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.15, 0.025), collarMat);
+    placket.position.set(0, 1.32, 0.132);
+    bodyGroup.add(placket);
+    for (const by of [1.35, 1.29]) {
+      const btn = new THREE.Mesh(
+        new THREE.SphereGeometry(0.010, 6, 6),
+        new THREE.MeshStandardMaterial({ color: 0xd0d6e2, roughness: 0.5 })
+      );
+      btn.position.set(0, by, 0.146);
+      bodyGroup.add(btn);
+    }
 
     for (const side of [-1, 1]) {
-      const cord = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.006, 0.006, 0.22, 6),
-        new THREE.MeshStandardMaterial({ color: 0xf4f6fa, roughness: 0.8 })
-      );
-      cord.position.set(side * 0.065, 1.26, 0.142);
-      cord.rotation.z = side * -0.09;
-      bodyGroup.add(cord);
+      const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.055, 0.032), collarMat);
+      lapel.position.set(side * 0.062, 1.40, 0.128);
+      lapel.rotation.z = -side * 0.34;
+      bodyGroup.add(lapel);
     }
 
     const packMat = new THREE.MeshStandardMaterial({ color: 0x1c202a, roughness: 0.85 });
@@ -455,11 +492,11 @@ export function createCharacterModel(id) {
     bodyGroup.add(zipLine);
 
     for (const side of [-1, 1]) {
-      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.48, 0.04), packMat);
-      strap.position.set(side * 0.13, 1.18, 0.135);
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.48, 0.04), packMat);
+      strap.position.set(side * 0.165, 1.18, 0.135);
       bodyGroup.add(strap);
-      const topStrap = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.28), packMat);
-      topStrap.position.set(side * 0.13, 1.43, 0.0);
+      const topStrap = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.04, 0.28), packMat);
+      topStrap.position.set(side * 0.165, 1.43, 0.0);
       bodyGroup.add(topStrap);
     }
   } else if (isGolden) {
@@ -493,7 +530,7 @@ export function createCharacterModel(id) {
   }
 
   const shoulderY = 1.39;
-  const shortSleeve = isChica || isFoxy;
+  const shortSleeve = isChica || isFoxy || isSinLlave;
   const leftArm = addArm(bodyGroup, -0.30, shoulderY, 0.58, sleeveMat, skinMat, 0.068, shortSleeve);
   const rightArm = addArm(bodyGroup, 0.30, shoulderY, 0.58, sleeveMat, skinMat, 0.068, shortSleeve);
 
