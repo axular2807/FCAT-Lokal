@@ -406,6 +406,36 @@ export function createCharacterModel(id) {
     capBrim.position.set(0, 0.10, 0.18);
     capBrim.rotation.x = 0.08;
     headGroup.add(capBrim);
+
+    // Gafas oscuras sobre los ojos brillantes
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x111216, metalness: 0.7, roughness: 0.3 });
+    const lensMat = new THREE.MeshBasicMaterial({
+      color: 0xaad8ff,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false
+    });
+    for (const side of [-1, 1]) {
+      const lx = side * 0.072;
+      const ly = 0.015;
+      const lz = 0.172;
+      const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.014, 0.016), frameMat);
+      topBar.position.set(lx, ly + 0.036, lz);
+      const botBar = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.012, 0.016), frameMat);
+      botBar.position.set(lx, ly - 0.034, lz);
+      const outBar = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.076, 0.016), frameMat);
+      outBar.position.set(lx + side * 0.052, ly + 0.001, lz);
+      const inBar = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.076, 0.016), frameMat);
+      inBar.position.set(lx - side * 0.052, ly + 0.001, lz);
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(0.095, 0.062), lensMat);
+      glass.position.set(lx, ly, lz - 0.002);
+      const temple = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.014, 0.22), frameMat);
+      temple.position.set(side * 0.162, ly + 0.01, lz - 0.11);
+      headGroup.add(topBar, botBar, outBar, inBar, glass, temple);
+    }
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.014, 0.016), frameMat);
+    bridge.position.set(0, 0.022, 0.174);
+    headGroup.add(bridge);
   } else if (isChica) {
     eyeColor = 0xff38d6;
     // Pelo corto oscuro por encima de las cejas
@@ -421,6 +451,22 @@ export function createCharacterModel(id) {
     const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.335, 0.20, 0.12), hairMat);
     hairBack.position.set(0, 0.06, -0.115);
     headGroup.add(hairBack);
+
+    // Papada redondeada con 3 pelos sueltos debajo de la barbilla
+    const papada = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), skinMat);
+    papada.scale.set(1.18, 0.56, 0.92);
+    papada.position.set(0, -0.165, 0.055);
+    headGroup.add(papada);
+
+    const chinHairMat = new THREE.MeshStandardMaterial({ color: 0x161210, roughness: 0.9 });
+    const chinHairXs = [-0.042, 0.0, 0.044];
+    for (let h = 0; h < chinHairXs.length; h++) {
+      const chHair = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.002, 0.055, 6), chinHairMat);
+      chHair.position.set(chinHairXs[h], -0.195, 0.135);
+      chHair.rotation.x = 0.65;
+      chHair.rotation.z = (h - 1) * 0.18;
+      headGroup.add(chHair);
+    }
   } else if (isFoxy) {
     eyeColor = 0xff6a24;
     // Pelo largo rizado estilo "brocoli": base degradada + copa alta/ancha de rizos + flequillo rizado
@@ -486,6 +532,32 @@ export function createCharacterModel(id) {
     );
     pom.position.set(0, 0.30, 0);
     headGroup.add(pom);
+
+    // Pelo marron asomando por debajo del gorro (frente, sienes y nuca)
+    const brownHair = new THREE.MeshStandardMaterial({ color: 0x5c3a21, roughness: 0.85 });
+    const brownHairDark = new THREE.MeshStandardMaterial({ color: 0x462b17, roughness: 0.88 });
+    const axHairBack = new THREE.Mesh(new THREE.BoxGeometry(0.335, 0.19, 0.11), brownHairDark);
+    axHairBack.position.set(0, 0.01, -0.135);
+    headGroup.add(axHairBack);
+
+    const axBangSpots = [
+      [-0.10, 0.072, 0.148, 0.044],
+      [-0.035, 0.078, 0.158, 0.048],
+      [0.035, 0.076, 0.160, 0.046],
+      [0.10, 0.070, 0.148, 0.044]
+    ];
+    for (let b = 0; b < axBangSpots.length; b++) {
+      const [bx, by, bz, br] = axBangSpots[b];
+      const tuft = new THREE.Mesh(new THREE.SphereGeometry(br, 8, 8), b % 2 === 0 ? brownHair : brownHairDark);
+      tuft.scale.set(1.05, 0.78, 0.85);
+      tuft.position.set(bx, by, bz);
+      headGroup.add(tuft);
+    }
+    for (const side of [-1, 1]) {
+      const sideLock = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.15, 0.14), brownHairDark);
+      sideLock.position.set(side * 0.16, 0.015, 0.04);
+      headGroup.add(sideLock);
+    }
   }
 
   const eyeRig = createEyes(headGroup, 0.015, 0.15, 0.072, eyeColor);

@@ -24,28 +24,28 @@ function makeTex(key, w, h, drawFn, repeatX = 1, repeatY = 1) {
 
 function getBrickWallTex() {
   return makeTex('wall_brick', 256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#383848';
+    ctx.fillStyle = '#2a2a36';
     ctx.fillRect(0, 0, w, h);
     const bh = 32;
     const bw = 64;
     for (let row = 0; row < h / bh; row++) {
       const offset = (row % 2) * (bw / 2);
       for (let col = -1; col < w / bw + 1; col++) {
-        const shade = 78 + ((row * 7 + col * 13) & 15);
-        ctx.fillStyle = `rgb(${shade}, ${shade - 2}, ${shade + 14})`;
+        const shade = 60 + ((row * 7 + col * 13) & 15);
+        ctx.fillStyle = `rgb(${shade}, ${shade - 2}, ${shade + 12})`;
         ctx.fillRect(col * bw + offset + 2, row * bh + 2, bw - 4, bh - 4);
       }
     }
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.18)';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.20)';
     ctx.fillRect(0, h - 22, w, 22);
   }, 3, 2);
 }
 
 function getFloorTex() {
   return makeTex('floor_concrete', 256, 256, (ctx, w, h) => {
-    ctx.fillStyle = '#2d2f3c';
+    ctx.fillStyle = '#222430';
     ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = '#3f4254';
+    ctx.strokeStyle = '#323444';
     ctx.lineWidth = 3;
     for (let i = 0; i <= 4; i++) {
       const p = (i * w) / 4;
@@ -204,13 +204,13 @@ export function createLokalScene() {
   const glassMat = new THREE.MeshPhysicalMaterial({
     color: 0x8fb8d6,
     transparent: true,
-    opacity: 0.22,
+    opacity: 0.14,
     roughness: 0.15,
     metalness: 0.1
   });
 
   // Iluminacion base ambiental
-  const hemi = new THREE.HemisphereLight(0xaec2eb, 0x3e4257, 1.35);
+  const hemi = new THREE.HemisphereLight(0xaec2eb, 0x3e4257, 0.34);
   scene.add(hemi);
 
   // Suelo y techo general cubriendo todo el Lokal (-12..7 en X, -25..3 en Z)
@@ -232,7 +232,7 @@ export function createLokalScene() {
   const officeGroup = new THREE.Group();
   scene.add(officeGroup);
 
-  const officeLight = new THREE.PointLight(0xeef3ff, 6.2, 12.0, 1.0);
+  const officeLight = new THREE.PointLight(0xeef3ff, 4.5, 8.0, 1.1);
   officeLight.position.set(0, 2.75, -0.35);
   officeGroup.add(officeLight);
 
@@ -470,11 +470,20 @@ export function createLokalScene() {
     panel.add(lightHit);
     interactables.push(lightHit);
 
-    const hallLight = new THREE.PointLight(0xfff1c4, 0, 8.5, 1.5);
-    hallLight.position.set(side === 'left' ? -3.85 : 3.85, 2.05, -0.55);
+    const hallLight = new THREE.PointLight(0xfff1c4, 0, 8.5, 1.2);
+    hallLight.position.set(side === 'left' ? -3.72 : 3.72, 2.05, -1.20);
     officeGroup.add(hallLight);
 
-    return { doorGroup, doorBtnMat, lightBtnMat, hallLight };
+    // Cortina negra exterior para mantener pasillo y ventana 100% oscuros sin luz
+    const darkMask = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.65, 2.95),
+      new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide })
+    );
+    darkMask.rotation.y = Math.PI / 2;
+    darkMask.position.set(side === 'left' ? -3.20 : 3.20, 1.50, -0.85);
+    officeGroup.add(darkMask);
+
+    return { doorGroup, doorBtnMat, lightBtnMat, hallLight, darkMask };
   }
 
   const leftSide = buildSideWall('left');
@@ -751,14 +760,14 @@ export function createLokalScene() {
       'CAM 1B': { x: -2.95, z: -13.6, ry: 0.72 },
       'CAM 2A': { x: -5.25, z: -6.5, ry: 0.12 },
       'CAM 2B': { x: -4.65, z: -0.65, ry: -2.45 },
-      'LEFT_DOOR': { x: -3.68, z: -0.42, ry: Math.PI / 2 }
+      'LEFT_DOOR': { x: -3.58, z: -1.58, ry: Math.PI / 2 }
     },
     chica: {
       'CAM 1A': { x: 1.75, z: -22.0, ry: -0.78 },
       'CAM 1B': { x: 1.35, z: -12.8, ry: 0.55 },
       'CAM 4A': { x: 5.25, z: -6.6, ry: -0.12 },
       'CAM 4B': { x: 4.75, z: -0.75, ry: 2.45 },
-      'RIGHT_DOOR': { x: 3.68, z: -0.42, ry: -Math.PI / 2 }
+      'RIGHT_DOOR': { x: 3.58, z: -1.58, ry: -Math.PI / 2 }
     },
     freddy: {
       'CAM 1A': { x: 0.15, z: -22.25, ry: -0.58 },
@@ -772,10 +781,19 @@ export function createLokalScene() {
 
   function updateWorld(state, ai, time) {
     const isOutage = state.mode === 'POWER_OUTAGE';
+    const inCctv = !!state.inCctv;
 
-    // Luces y animacion de oficina
-    hemi.intensity = isOutage ? 0.08 : 1.35;
-    officeLight.intensity = isOutage ? 0 : 6.2;
+    // Luces por modo de vista (en oficina los pasillos no reciben luz de las salas CCTV)
+    hemi.intensity = isOutage ? 0.06 : inCctv ? 0.92 : 0.34;
+    officeLight.intensity = isOutage ? 0 : 4.5;
+    tvBlueLight.intensity = inCctv ? 3.8 : 0;
+    consoleGreenLight.intensity = inCctv ? 2.2 : 0;
+    cam1bLight.intensity = inCctv ? 3.2 : 0;
+    vipLight.intensity = inCctv ? 3.4 : 0;
+    westHallLight.intensity = inCctv ? 3.0 : 0;
+    fridgeLight.intensity = inCctv ? 3.4 : 0;
+    cam4aLight.intensity = inCctv ? 2.9 : 0;
+    eastLight.intensity = inCctv ? 3.4 : 0;
     if (!isOutage) {
       fanBlades.rotation.z = -time * 18;
     }
@@ -792,11 +810,13 @@ export function createLokalScene() {
     leftSide.doorGroup.position.y = 3.50 - lAnim * 2.32;
     rightSide.doorGroup.position.y = 3.50 - rAnim * 2.32;
 
-    // Luces de pasillo exteriores con parpadeo sutil
+    // Luces de pasillo exteriores con parpadeo sutil + mascaras oscuras totales sin luz
     const leftLit = !isOutage && !!state.leftLightOn && Math.random() > 0.08;
     const rightLit = !isOutage && !!state.rightLightOn && Math.random() > 0.08;
     leftSide.hallLight.intensity = leftLit ? 7.2 : 0;
     rightSide.hallLight.intensity = rightLit ? 7.2 : 0;
+    leftSide.darkMask.visible = !inCctv && !leftLit && !(isOutage && state.outageFreddyVisible);
+    rightSide.darkMask.visible = !inCctv && !rightLit;
 
     // Colores de botones fisicos 3D
     function updateButtonMats(sideObj, doorClosed, lightOn, jammed) {
@@ -866,7 +886,7 @@ export function createLokalScene() {
       // Andonicat (bonnie)
       const bSpot = spotCoords.bonnie[ai.bonnie.location];
       if (bSpot) {
-        characters.bonnie.visible = true;
+        characters.bonnie.visible = ai.bonnie.location === 'LEFT_DOOR' ? !inCctv && leftLit : true;
         characters.bonnie.position.set(bSpot.x, 0, bSpot.z);
         characters.bonnie.rotation.y = bSpot.ry;
         updateCharacterPose(characters.bonnie, 'bonnie', 'idle', time, 1);
@@ -877,7 +897,7 @@ export function createLokalScene() {
       // Joel (chica)
       const cSpot = spotCoords.chica[ai.chica.location];
       if (cSpot) {
-        characters.chica.visible = true;
+        characters.chica.visible = ai.chica.location === 'RIGHT_DOOR' ? !inCctv && rightLit : true;
         characters.chica.position.set(cSpot.x, 0, cSpot.z);
         characters.chica.rotation.y = cSpot.ry;
         updateCharacterPose(characters.chica, 'chica', 'idle', time, 1);

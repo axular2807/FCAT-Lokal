@@ -135,7 +135,7 @@ export class Renderer3D {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(LOGICAL_W, LOGICAL_H, false);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.45;
+    this.renderer.toneMappingExposure = 1.26;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     // RenderTarget para post-proceso CRT / CCTV / Vigilia / Choco
@@ -469,14 +469,18 @@ export class Renderer3D {
 
     this.smokeGroup.visible = true;
     this._updateFirstPersonChoco(state.smokeAnim, time, !isOutage);
-    this.world.updateWorld(state, window.FNAF && window.FNAF.game ? window.FNAF.game.ai : null, time);
+    this.world.updateWorld(
+      Object.assign({}, state, { inCctv: false }),
+      window.FNAF && window.FNAF.game ? window.FNAF.game.ai : null,
+      time
+    );
 
     this._renderWithPost(this.world.scene, this.playerCam, {
       time,
       cctv: false,
       staticAmount: isOutage ? 0.08 : 0.02,
       disrupted: 0,
-      vignette: isOutage ? 0.85 : 0.36,
+      vignette: isOutage ? 0.86 : 0.45,
       awake: state.awake,
       chocoEffect: fx,
       chocoBurst: !isOutage ? state.chocoBurst : 0
@@ -488,7 +492,7 @@ export class Renderer3D {
     this.smokeGroup.visible = false;
 
     this.world.updateWorld(
-      { mode: 'PLAYING', chocoStock: window.FNAF && window.FNAF.game ? window.FNAF.game.chocoStock : 5 },
+      { mode: 'PLAYING', inCctv: true, chocoStock: window.FNAF && window.FNAF.game ? window.FNAF.game.chocoStock : 5 },
       ai,
       time
     );
@@ -499,7 +503,7 @@ export class Renderer3D {
       cctv: true,
       staticAmount: state.camDisrupted ? 0.52 : 0.11,
       disrupted: state.camDisrupted ? 1.0 : 0.0,
-      vignette: 0.52,
+      vignette: 0.58,
       awake: state.awake,
       chocoEffect: (state.chocoEffect || 0) * 0.6,
       chocoBurst: (state.chocoBurst || 0) * 0.5
