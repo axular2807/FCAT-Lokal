@@ -1191,5 +1191,179 @@
     eerie.stop(now + 0.78);
   };
 
+  AudioEngine.prototype._connectPanned = function (node, panVal) {
+    if (typeof this.ctx.createStereoPanner === 'function') {
+      var panner = this.ctx.createStereoPanner();
+      panner.pan.value = Math.max(-1, Math.min(1, panVal || 0));
+      node.connect(panner);
+      panner.connect(this.compressor);
+    } else {
+      node.connect(this.compressor);
+    }
+  };
+
+  AudioEngine.prototype.playChismiVoice = function () {
+    if (!this.init()) return;
+    var now = this.ctx.currentTime;
+
+    // Doble pitido de notificacion movil paneado a la derecha
+    var pings = [[880, 0], [1180, 0.08]];
+    for (var i = 0; i < pings.length; i++) {
+      var t = now + pings[i][1];
+      var pOsc = this.ctx.createOscillator();
+      var pGain = this.ctx.createGain();
+      pOsc.type = 'sine';
+      pOsc.frequency.setValueAtTime(pings[i][0], t);
+      pGain.gain.setValueAtTime(0.001, t);
+      pGain.gain.linearRampToValueAtTime(0.11, t + 0.01);
+      pGain.gain.exponentialRampToValueAtTime(0.001, t + 0.08);
+      pOsc.connect(pGain);
+      this._connectPanned(pGain, 0.72);
+      pOsc.start(t);
+      pOsc.stop(t + 0.09);
+    }
+
+    // Voz apagada / murmullo tras la persiana
+    var mum = this.ctx.createBufferSource();
+    mum.buffer = this.noiseBuffer;
+    var bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(460, now + 0.16);
+    bp.frequency.linearRampToValueAtTime(760, now + 0.34);
+    bp.frequency.linearRampToValueAtTime(390, now + 0.56);
+    bp.Q.value = 4.2;
+    var mg = this.ctx.createGain();
+    mg.gain.setValueAtTime(0.001, now + 0.16);
+    mg.gain.linearRampToValueAtTime(0.14, now + 0.22);
+    mg.gain.exponentialRampToValueAtTime(0.001, now + 0.58);
+    mum.connect(bp);
+    bp.connect(mg);
+    this._connectPanned(mg, 0.72);
+    mum.start(now + 0.16);
+    mum.stop(now + 0.60);
+
+    var tone = this.ctx.createOscillator();
+    var tg = this.ctx.createGain();
+    tone.type = 'triangle';
+    tone.frequency.setValueAtTime(155, now + 0.18);
+    tone.frequency.linearRampToValueAtTime(132, now + 0.54);
+    tg.gain.setValueAtTime(0.001, now + 0.18);
+    tg.gain.linearRampToValueAtTime(0.07, now + 0.25);
+    tg.gain.exponentialRampToValueAtTime(0.001, now + 0.56);
+    tone.connect(tg);
+    this._connectPanned(tg, 0.72);
+    tone.start(now + 0.18);
+    tone.stop(now + 0.58);
+  };
+
+  AudioEngine.prototype.playChismiBang = function (intensity) {
+    if (!this.init()) return;
+    var now = this.ctx.currentTime;
+    var lvl = Math.max(0.25, Math.min(1, intensity || 0.5));
+
+    // Golpe grave hueco contra chapa de persiana
+    var thud = this.ctx.createOscillator();
+    var tg = this.ctx.createGain();
+    thud.type = 'triangle';
+    thud.frequency.setValueAtTime(125 + lvl * 35, now);
+    thud.frequency.exponentialRampToValueAtTime(38, now + 0.20);
+    tg.gain.setValueAtTime(0.001, now);
+    tg.gain.linearRampToValueAtTime(0.24 + lvl * 0.18, now + 0.01);
+    tg.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    thud.connect(tg);
+    this._connectPanned(tg, 0.76);
+    thud.start(now);
+    thud.stop(now + 0.25);
+
+    // Vibracion metalica de la persiana
+    var metal = this.ctx.createBufferSource();
+    metal.buffer = this.noiseBuffer;
+    var bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(640 + lvl * 280, now);
+    bp.Q.value = 5.0;
+    var mg = this.ctx.createGain();
+    mg.gain.setValueAtTime(0.001, now);
+    mg.gain.linearRampToValueAtTime(0.20 + lvl * 0.16, now + 0.01);
+    mg.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    metal.connect(bp);
+    bp.connect(mg);
+    this._connectPanned(mg, 0.76);
+    metal.start(now);
+    metal.stop(now + 0.29);
+  };
+
+  AudioEngine.prototype.playChismiBreach = function () {
+    if (!this.init()) return;
+    var now = this.ctx.currentTime;
+
+    var slam = this.ctx.createOscillator();
+    var sg = this.ctx.createGain();
+    slam.type = 'sawtooth';
+    slam.frequency.setValueAtTime(160, now);
+    slam.frequency.exponentialRampToValueAtTime(32, now + 0.45);
+    sg.gain.setValueAtTime(0.38, now);
+    sg.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+    slam.connect(sg);
+    this._connectPanned(sg, 0.45);
+    slam.start(now);
+    slam.stop(now + 0.50);
+
+    var rattle = this.ctx.createBufferSource();
+    rattle.buffer = this.noiseBuffer;
+    var bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(520, now);
+    bp.frequency.exponentialRampToValueAtTime(2200, now + 0.36);
+    bp.Q.value = 2.6;
+    var rg = this.ctx.createGain();
+    rg.gain.setValueAtTime(0.42, now);
+    rg.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+    rattle.connect(bp);
+    bp.connect(rg);
+    this._connectPanned(rg, 0.45);
+    rattle.start(now);
+    rattle.stop(now + 0.44);
+  };
+
+  AudioEngine.prototype.playChismiYaVoy = function () {
+    if (!this.init()) return;
+    var now = this.ctx.currentTime;
+    var osc = this.ctx.createOscillator();
+    var g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(520, now);
+    osc.frequency.linearRampToValueAtTime(690, now + 0.14);
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.14, now + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+    osc.connect(g);
+    g.connect(this.compressor);
+    osc.start(now);
+    osc.stop(now + 0.20);
+  };
+
+  AudioEngine.prototype.playChismiSlit = function () {
+    if (!this.init()) return;
+    var now = this.ctx.currentTime;
+    var scr = this.ctx.createBufferSource();
+    scr.buffer = this.noiseBuffer;
+    var bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(900, now);
+    bp.frequency.linearRampToValueAtTime(1650, now + 0.18);
+    bp.frequency.linearRampToValueAtTime(750, now + 0.38);
+    bp.Q.value = 3.8;
+    var g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.linearRampToValueAtTime(0.18, now + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.40);
+    scr.connect(bp);
+    bp.connect(g);
+    this._connectPanned(g, 0.72);
+    scr.start(now);
+    scr.stop(now + 0.42);
+  };
+
   window.FNAF.AudioEngine = AudioEngine;
 })();

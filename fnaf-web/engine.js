@@ -34,7 +34,7 @@
     this.timeScale = 1; // 1 = real (6 min), 4 = pruebas (1.5 min)
     this.radarEnabled = false;
 
-    this.customLevels = { bonnie: 3, chica: 2, foxy: 1, freddy: 0, golden_freddy: 1 };
+    this.customLevels = { bonnie: 3, chica: 2, foxy: 1, freddy: 0, golden_freddy: 1, sinLlave: 1 };
     this.galleryOpen = false;
     this.galleryDarkMode = false;
     this.activeModelTab = 'bonnie';
@@ -178,11 +178,13 @@
       sliderFoxy: document.getElementById('ai-foxy'),
       sliderFreddy: document.getElementById('ai-freddy'),
       sliderGolden: document.getElementById('ai-golden'),
+      sliderSinLlave: document.getElementById('ai-sinllave'),
       valBonnie: document.getElementById('val-bonnie'),
       valChica: document.getElementById('val-chica'),
       valFoxy: document.getElementById('val-foxy'),
       valFreddy: document.getElementById('val-freddy'),
       valGolden: document.getElementById('val-golden'),
+      valSinLlave: document.getElementById('val-sinllave'),
 
       introTime: document.getElementById('intro-time'),
       introNight: document.getElementById('intro-night'),
@@ -220,6 +222,13 @@
       cctvCamSubtitle: document.getElementById('cctv-cam-subtitle'),
       cctvDisrupted: document.getElementById('cctv-disrupted'),
       btnCamLight: document.getElementById('btn-cam-light'),
+      chismiCamPanel: document.getElementById('chismi-cam-panel'),
+      chismiPhaseBadge: document.getElementById('chismi-phase-badge'),
+      chismiPatienceFill: document.getElementById('chismi-patience-fill'),
+      chismiPatienceVal: document.getElementById('chismi-patience-val'),
+      btnChismiYaVoy: document.getElementById('btn-chismi-yavoy'),
+      btnChismiSlit: document.getElementById('btn-chismi-slit'),
+      cam3ChismiAlert: document.getElementById('cam3-chismi-alert'),
 
       winClock: document.getElementById('win-clock'),
       winSubtitle: document.getElementById('win-subtitle'),
@@ -280,9 +289,11 @@
       ['chica', this.dom.sliderChica],
       ['foxy', this.dom.sliderFoxy],
       ['freddy', this.dom.sliderFreddy],
-      ['golden_freddy', this.dom.sliderGolden]
+      ['golden_freddy', this.dom.sliderGolden],
+      ['sinLlave', this.dom.sliderSinLlave]
     ];
     for (var s = 0; s < sliderPairs.length; s++) {
+      if (!sliderPairs[s][1]) continue;
       (function (id, el) {
         el.addEventListener('input', function () {
           self.customLevels[id] = parseInt(el.value, 10) || 0;
@@ -301,6 +312,7 @@
         self.customLevels.foxy = parseInt(parts[2], 10) || 0;
         self.customLevels.freddy = parseInt(parts[3], 10) || 0;
         self.customLevels.golden_freddy = parseInt(parts[4], 10) || 0;
+        self.customLevels.sinLlave = parseInt(parts[5], 10) || 0;
         self.isCustomNight = true;
         self._syncMenuUI();
       });
@@ -472,6 +484,34 @@
       this.dom.btnCamLight.addEventListener('click', function () {
         self.audio.init();
         self._toggleCamLight();
+      });
+    }
+
+    if (this.dom.btnChismiYaVoy) {
+      this.dom.btnChismiYaVoy.addEventListener('click', function () {
+        self.audio.init();
+        if (self.state !== STATES.PLAYING || !self.monitorOpen || self.currentCam !== 'CAM 3') return;
+        var res = self.ai.sinLlaveSayYaVoy();
+        if (res && res.ok) {
+          self.power = Math.max(0, self.power - (res.powerCost || 1));
+          if (self.power <= 0) {
+            self._triggerPowerOutage();
+            return;
+          }
+          self._updateHUD();
+        }
+      });
+    }
+
+    if (this.dom.btnChismiSlit) {
+      this.dom.btnChismiSlit.addEventListener('click', function () {
+        self.audio.init();
+        if (self.state !== STATES.PLAYING || !self.monitorOpen || self.currentCam !== 'CAM 3') return;
+        var res = self.ai.sinLlaveOpenSlit(self._buildGameStateSnapshot());
+        if (res && res.ok) {
+          if (res.chicaEnteredDoor) self.chicaWindowScared = false;
+          self._updateHUD();
+        }
       });
     }
 
@@ -807,6 +847,7 @@
     this.customLevels.foxy = preset.foxy;
     this.customLevels.freddy = preset.freddy;
     this.customLevels.golden_freddy = preset.golden_freddy || 0;
+    this.customLevels.sinLlave = preset.sinLlave || 0;
   };
 
   GameEngine.prototype._syncMenuUI = function () {
@@ -835,12 +876,14 @@
     this.dom.sliderFoxy.value = this.customLevels.foxy;
     this.dom.sliderFreddy.value = this.customLevels.freddy;
     this.dom.sliderGolden.value = this.customLevels.golden_freddy;
+    if (this.dom.sliderSinLlave) this.dom.sliderSinLlave.value = this.customLevels.sinLlave;
 
     this.dom.valBonnie.textContent = String(this.customLevels.bonnie);
     this.dom.valChica.textContent = String(this.customLevels.chica);
     this.dom.valFoxy.textContent = String(this.customLevels.foxy);
     this.dom.valFreddy.textContent = String(this.customLevels.freddy);
     this.dom.valGolden.textContent = String(this.customLevels.golden_freddy);
+    if (this.dom.valSinLlave) this.dom.valSinLlave.textContent = String(this.customLevels.sinLlave);
 
     this.dom.unlockedInfo.textContent = this.unlockedNight >= 6
       ? 'Progreso: ¡Todas las noches completadas! (5 / 5 ★)'
@@ -1355,7 +1398,8 @@
       chica: 'Joel',
       foxy: 'Navajitas',
       freddy: 'Rat',
-      golden_freddy: 'Axular'
+      golden_freddy: 'Axular',
+      sinLlave: 'Chismi'
     };
     var attacker = names[this.jumpscareBy] || 'un animatrónico';
     var hourText = this.currentHour === 0 ? '12:00 AM' : this.currentHour + ':00 AM';
@@ -1363,6 +1407,9 @@
     if (this.sugarOverdose) {
       if (this.dom.gameoverTitle) this.dom.gameoverTitle.textContent = 'SUBIDÓN DE AZÚCAR';
       this.dom.gameoverReason.textContent = '¡Consumiste demasiado chocolate y te mató el azúcar!';
+    } else if (this.jumpscareBy === 'sinLlave') {
+      if (this.dom.gameoverTitle) this.dom.gameoverTitle.textContent = 'SIN CHOCOLATE';
+      this.dom.gameoverReason.textContent = '¡Chismi forzó la puerta de entrada y se llevó tu chocolate!';
     } else {
       if (this.dom.gameoverTitle) this.dom.gameoverTitle.textContent = 'SIN CHOCOLATE';
       this.dom.gameoverReason.textContent = this.fellAsleep
@@ -1624,6 +1671,15 @@
       }
     }
 
+    if (aiResult.awakeDrainPenalty > 0) {
+      this.awake = Math.max(0, this.awake - aiResult.awakeDrainPenalty);
+      if (this.awake <= 0) {
+        this.fellAsleep = true;
+        this._triggerJumpscare('sinLlave');
+        return;
+      }
+    }
+
     if (aiResult.jumpscare) {
       this._triggerJumpscare(aiResult.jumpscare);
       return;
@@ -1691,6 +1747,44 @@
       this.dom.btnCamLight.textContent = camLit ? '🔦 Linterna: ON [L]' : '🔦 Linterna [L]';
     }
 
+    var sinActive = this.ai && this.ai.levels && this.ai.levels.sinLlave > 0;
+    var sinState = this.ai ? this.ai.sinLlave : null;
+
+    if (this.dom.cam3ChismiAlert) {
+      var showAlert3 = this.state === STATES.PLAYING && this.monitorOpen && sinActive && sinState && sinState.paciencia < 40;
+      this.dom.cam3ChismiAlert.classList.toggle('hidden', !showAlert3);
+    }
+
+    if (this.dom.chismiCamPanel && sinState) {
+      var showChismiPanel = this.state === STATES.PLAYING && this.monitorOpen && this.currentCam === 'CAM 3' && sinActive;
+      this.dom.chismiCamPanel.classList.toggle('hidden', !showChismiPanel);
+      if (showChismiPanel) {
+        var pac = Math.round(sinState.paciencia);
+        if (this.dom.chismiPatienceVal) this.dom.chismiPatienceVal.textContent = pac + '%';
+        if (this.dom.chismiPatienceFill) {
+          this.dom.chismiPatienceFill.style.width = Math.max(0, Math.min(100, sinState.paciencia)) + '%';
+          this.dom.chismiPatienceFill.className = 'chismi-fill';
+          if (pac < 40) this.dom.chismiPatienceFill.classList.add('crit');
+          else if (pac < 70) this.dom.chismiPatienceFill.classList.add('warn');
+        }
+        if (this.dom.chismiPhaseBadge) {
+          this.dom.chismiPhaseBadge.textContent =
+            sinState.phase >= 3 ? '¡GOLPEANDO!' : sinState.phase === 2 ? 'IMPACIENTE' : 'TRANQUILO';
+          this.dom.chismiPhaseBadge.className = sinState.phase >= 3 ? 'crit' : sinState.phase === 2 ? 'warn' : '';
+        }
+        if (this.dom.btnChismiYaVoy) {
+          var cd = Math.ceil(sinState.yaVoyCooldown);
+          this.dom.btnChismiYaVoy.disabled = cd > 0;
+          this.dom.btnChismiYaVoy.textContent = cd > 0
+            ? '🗣️ Espera ' + cd + 's...'
+            : '🗣️ Decir "Ya voy" (+25% · -1% ⚡)';
+        }
+        if (this.dom.btnChismiSlit) {
+          this.dom.btnChismiSlit.disabled = pac >= 99;
+        }
+      }
+    }
+
     if (this.dom.kebabCallBanner) {
       this.dom.kebabCallBanner.classList.toggle('hidden', this.state !== STATES.PLAYING || !this.kebabCallActive);
     }
@@ -1736,7 +1830,8 @@
       foxy: '#ff5247',
       foxy_run: '#ff1f1f',
       freddy: '#c47b47',
-      golden_freddy: '#ffd700'
+      golden_freddy: '#ffd700',
+      sinLlave: '#5ed2ff'
     };
     var cams = window.FNAF.CAMERAS;
     for (var c = 0; c < cams.length; c++) {

@@ -277,11 +277,12 @@ export function createCharacterModel(id) {
   const isChica = id === 'chica';
   const isFoxy = id === 'foxy';
   const isGolden = id === 'golden_freddy';
+  const isSinLlave = id === 'sinLlave';
 
-  const bodyScaleW = isChica ? 1.12 : isBonnie || isGolden ? 0.88 : isFreddy ? 1.06 : 0.98;
-  const heightScale = isFoxy ? 1.07 : isGolden ? 0.98 : 1.0;
+  const bodyScaleW = isChica ? 1.12 : isBonnie || isGolden ? 0.88 : isFreddy ? 1.06 : isSinLlave ? 0.96 : 0.98;
+  const heightScale = isFoxy ? 1.07 : isGolden ? 0.98 : isSinLlave ? 0.99 : 1.0;
 
-  const skinColor = isBonnie ? 0xe8cab6 : isChica ? 0xe8c4ae : isGolden ? 0xe3bfa5 : isFoxy ? 0xd3a482 : 0xdcb392;
+  const skinColor = isBonnie ? 0xe8cab6 : isChica ? 0xe8c4ae : isGolden ? 0xe3bfa5 : isFoxy ? 0xd3a482 : isSinLlave ? 0xe0b79d : 0xdcb392;
   const skinMat = new THREE.MeshStandardMaterial({ color: skinColor, roughness: 0.72 });
 
   const bodyGroup = new THREE.Group();
@@ -314,6 +315,11 @@ export function createCharacterModel(id) {
     sleeveMat = new THREE.MeshStandardMaterial({ color: 0x131418, roughness: 0.78 });
     pantMat = new THREE.MeshStandardMaterial({ color: 0x181a22, roughness: 0.82 });
     shoeColor = 0xc93535;
+  } else if (isSinLlave) {
+    torsoMat = new THREE.MeshStandardMaterial({ color: 0xe2e5ec, roughness: 0.82 });
+    sleeveMat = new THREE.MeshStandardMaterial({ color: 0xe2e5ec, roughness: 0.82 });
+    pantMat = new THREE.MeshStandardMaterial({ color: 0x1b1e26, roughness: 0.86 });
+    shoeColor = 0xdce2ef;
   } else {
     torsoMat = new THREE.MeshStandardMaterial({ color: 0x121318, roughness: 0.88 });
     sleeveMat = new THREE.MeshStandardMaterial({ color: 0x121318, roughness: 0.88 });
@@ -419,6 +425,43 @@ export function createCharacterModel(id) {
       cg.position.set(cx, cy, 0.010);
       crossGroup.add(cg);
     }
+  } else if (isSinLlave) {
+    // Sudadera blanca con capucha plegada, mochila oscura a la espalda y correas
+    const whiteFoldMat = new THREE.MeshStandardMaterial({ color: 0xd6dae2, roughness: 0.84 });
+    const backHood = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.12, 0.22), whiteFoldMat);
+    backHood.position.set(0, 1.43, -0.055);
+    bodyGroup.add(backHood);
+
+    for (const side of [-1, 1]) {
+      const cord = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.006, 0.006, 0.22, 6),
+        new THREE.MeshStandardMaterial({ color: 0xf4f6fa, roughness: 0.8 })
+      );
+      cord.position.set(side * 0.065, 1.26, 0.142);
+      cord.rotation.z = side * -0.09;
+      bodyGroup.add(cord);
+    }
+
+    const packMat = new THREE.MeshStandardMaterial({ color: 0x1c202a, roughness: 0.85 });
+    const packZipMat = new THREE.MeshStandardMaterial({ color: 0x4de8ff, emissive: 0x1a7a99, emissiveIntensity: 0.4 });
+    const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.46, 0.18), packMat);
+    backpack.position.set(0, 1.15, -0.21);
+    bodyGroup.add(backpack);
+    const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.20, 0.06), packMat);
+    pocket.position.set(0, 1.05, -0.31);
+    bodyGroup.add(pocket);
+    const zipLine = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.015, 0.015), packZipMat);
+    zipLine.position.set(0, 1.16, -0.335);
+    bodyGroup.add(zipLine);
+
+    for (const side of [-1, 1]) {
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.48, 0.04), packMat);
+      strap.position.set(side * 0.13, 1.18, 0.135);
+      bodyGroup.add(strap);
+      const topStrap = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.04, 0.28), packMat);
+      topStrap.position.set(side * 0.13, 1.43, 0.0);
+      bodyGroup.add(topStrap);
+    }
   } else if (isGolden) {
     // Capucha plegada alrededor del cuello, ojales metalicos y cordones de sudadera negra
     const hoodieCollarMat = new THREE.MeshStandardMaterial({ color: 0x111216, roughness: 0.9 });
@@ -468,6 +511,21 @@ export function createCharacterModel(id) {
       ring.position.set(rx, -0.51, rz);
       rightArm.add(ring);
     }
+  } else if (isSinLlave) {
+    // Movil en mano derecha con pantalla fria brillante
+    const phoneBody = new THREE.Mesh(
+      new THREE.BoxGeometry(0.058, 0.014, 0.11),
+      new THREE.MeshStandardMaterial({ color: 0x11131a, roughness: 0.4 })
+    );
+    phoneBody.position.set(0, -0.54, 0.055);
+    rightArm.add(phoneBody);
+    const phoneGlow = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.048, 0.095),
+      new THREE.MeshStandardMaterial({ color: 0xb8eeff, emissive: 0x5ed2ff, emissiveIntensity: 2.3 })
+    );
+    phoneGlow.rotation.x = -Math.PI / 2;
+    phoneGlow.position.set(0, -0.532, 0.055);
+    rightArm.add(phoneGlow);
   }
 
   // Cuello y Cabeza
@@ -860,6 +918,94 @@ export function createCharacterModel(id) {
       strand.rotation.set(Math.PI + 0.18, 0, rz);
       headGroup.add(strand);
     }
+  } else if (isSinLlave) {
+    eyeColor = 0xffe135;
+    // Chismi / El Sin Llave (Foto): pelo corto oscuro, degradado con raya izquierda marcada, flequillo corto desfilado y corte en la ceja
+    for (const side of [-1, 1]) {
+      const ear = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.088, 0.058), skinMat);
+      ear.position.set(side * 0.168, -0.005, 0.0);
+      headGroup.add(ear);
+    }
+
+    // Corte (eyebrow slit) en su ceja izquierda (+X desde su cara)
+    const slitPatch = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.024, 0.034), skinMat);
+    slitPatch.position.set(0.095, 0.066, 0.146);
+    headGroup.add(slitPatch);
+
+    // Media sonrisa sutil + bigote y perilla marcados
+    mouth.scale.set(1.15, 0.85, 1);
+    mouth.position.y = -0.082;
+
+    const facialHairMat = new THREE.MeshStandardMaterial({ color: 0x1d1614, roughness: 0.90 });
+    const mustacheMid = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.022, 0.032), facialHairMat);
+    mustacheMid.position.set(0, -0.048, 0.160);
+    headGroup.add(mustacheMid);
+    for (const side of [-1, 1]) {
+      const mWing = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.022, 0.030), facialHairMat);
+      mWing.position.set(side * 0.038, -0.055, 0.158);
+      mWing.rotation.z = -side * 0.22;
+      headGroup.add(mWing);
+    }
+
+    const soulPatch = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.020, 0.028), facialHairMat);
+    soulPatch.position.set(0, -0.102, 0.152);
+    const goateeFront = new THREE.Mesh(new THREE.BoxGeometry(0.094, 0.056, 0.036), facialHairMat);
+    goateeFront.position.set(0, -0.130, 0.148);
+    const goateeUnder = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.026, 0.065), facialHairMat);
+    goateeUnder.position.set(0, -0.158, 0.118);
+    headGroup.add(soulPatch, goateeFront, goateeUnder);
+
+    const chHairMat = new THREE.MeshStandardMaterial({ color: 0x281f1b, roughness: 0.78 });
+    const chHairHiMat = new THREE.MeshStandardMaterial({ color: 0x382c26, roughness: 0.76 });
+    const chHairFadeMat = new THREE.MeshStandardMaterial({ color: 0x3a2f2a, roughness: 0.84 });
+    const chTop = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.115, 0.335), chHairMat);
+    chTop.position.set(0, 0.175, 0.004);
+    headGroup.add(chTop);
+
+    const chCrownCap = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.045, 0.29), chHairHiMat);
+    chCrownCap.position.set(0, 0.228, 0.008);
+    headGroup.add(chCrownCap);
+
+    const chForeheadLine = new THREE.Mesh(new THREE.BoxGeometry(0.332, 0.064, 0.064), chHairMat);
+    chForeheadLine.position.set(0, 0.122, 0.142);
+    headGroup.add(chForeheadLine);
+
+    const chBack = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.18, 0.065), chHairFadeMat);
+    chBack.position.set(0, 0.075, -0.138);
+    headGroup.add(chBack);
+
+    for (const side of [-1, 1]) {
+      const sideFade = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.115, 0.27), chHairFadeMat);
+      sideFade.position.set(side * 0.165, 0.105, -0.006);
+      headGroup.add(sideFade);
+    }
+
+    // Raya/linea marcada en el lado izquierdo del degradado (+X)
+    const fadeStripe = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.018, 0.21), skinMat);
+    fadeStripe.position.set(0.174, 0.115, -0.015);
+    fadeStripe.rotation.x = 0.28;
+    headGroup.add(fadeStripe);
+
+    // Flequillo corto desfilado/recto con picos visibles bajando hacia las cejas
+    const fringe = [
+      [-0.125, 0.092, 0.164, 0.026, 0.105, 0.08],
+      [-0.082, 0.086, 0.170, 0.028, 0.116, 0.02],
+      [-0.040, 0.084, 0.172, 0.027, 0.120, -0.04],
+      [0.002, 0.082, 0.173, 0.028, 0.122, 0.03],
+      [0.044, 0.085, 0.172, 0.027, 0.116, -0.05],
+      [0.084, 0.088, 0.169, 0.027, 0.112, 0.04],
+      [0.125, 0.093, 0.164, 0.025, 0.102, -0.08]
+    ];
+    for (let fIdx = 0; fIdx < fringe.length; fIdx++) {
+      const [fx, fy, fz, fr, flen, rz] = fringe[fIdx];
+      const fMesh = new THREE.Mesh(
+        new THREE.ConeGeometry(fr, flen, 6),
+        fIdx % 2 === 1 ? chHairHiMat : chHairMat
+      );
+      fMesh.position.set(fx, fy, fz);
+      fMesh.rotation.set(Math.PI + 0.15, 0, rz);
+      headGroup.add(fMesh);
+    }
   }
 
   const eyeRig = createEyes(headGroup, 0.015, 0.15, 0.072, eyeColor);
@@ -935,6 +1081,30 @@ export function updateCharacterPose(model, id, pose, time, eyeGlow = 1) {
     p.rightArm.rotation.x = -0.45;
     p.head.rotation.z = 0.18;
     p.head.rotation.x = 0.12 + Math.sin(time * 14) * 0.03;
+  } else if (pose === 'chismi_calm') {
+    p.body.position.y = Math.sin(time * 1.8) * 0.01;
+    p.leftArm.rotation.z = 0.10;
+    p.rightArm.rotation.x = -0.82;
+    p.rightArm.rotation.z = -0.18;
+    p.head.rotation.x = 0.18;
+    p.head.rotation.y = Math.sin(time * 0.8) * 0.07;
+  } else if (pose === 'chismi_impatient') {
+    p.body.position.y = Math.sin(time * 3.8) * 0.018;
+    p.body.rotation.z = Math.sin(time * 2.2) * 0.04;
+    p.leftArm.rotation.x = -0.35 + Math.sin(time * 5.0) * 0.12;
+    p.rightArm.rotation.x = -0.95 + Math.sin(time * 7.5) * 0.16;
+    p.head.rotation.x = 0.04;
+    p.head.rotation.y = Math.sin(time * 3.2) * 0.22;
+  } else if (pose === 'chismi_banging') {
+    const bang = Math.sin(time * 22);
+    p.body.position.y = Math.abs(bang) * 0.025;
+    p.body.rotation.x = 0.10 + bang * 0.06;
+    p.leftArm.rotation.x = -1.15 - bang * 0.55;
+    p.rightArm.rotation.x = -1.15 + bang * 0.55;
+    p.head.rotation.z = Math.sin(time * 18) * 0.10;
+    p.head.rotation.x = -0.05;
+    p.eyeMat.emissiveIntensity = 4.2;
+    p.haloMat.opacity = 0.55;
   } else if (pose === 'jumpscare') {
     p.body.position.y = Math.sin(time * 42) * 0.04;
     p.body.rotation.x = 0.16;

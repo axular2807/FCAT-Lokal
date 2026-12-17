@@ -262,7 +262,7 @@ export class Renderer3D {
     this.jumpscareScene.add(this.jumpscareHemi, this.jumpscareLight);
 
     this.jumpscareModels = {};
-    for (const id of ['bonnie', 'chica', 'foxy', 'freddy', 'golden_freddy']) {
+    for (const id of ['bonnie', 'chica', 'foxy', 'freddy', 'golden_freddy', 'sinLlave']) {
       const m = createCharacterModel(id);
       m.visible = false;
       this.jumpscareScene.add(m);
@@ -332,7 +332,7 @@ export class Renderer3D {
     this.previewScene.add(disc);
 
     this.previewModels = {};
-    for (const id of ['bonnie', 'chica', 'foxy', 'freddy', 'golden_freddy']) {
+    for (const id of ['bonnie', 'chica', 'foxy', 'freddy', 'golden_freddy', 'sinLlave']) {
       const pm = createCharacterModel(id);
       pm.visible = false;
       this.previewScene.add(pm);

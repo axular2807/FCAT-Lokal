@@ -803,6 +803,127 @@ body {
   box-shadow: 0 0 18px rgba(255, 220, 90, 0.45);
 }
 
+.chismi-cam-panel {
+  position: absolute;
+  top: 184px;
+  left: 46px;
+  width: 292px;
+  padding: 10px 12px;
+  background: rgba(10, 14, 22, 0.88);
+  border: 1px solid rgba(110, 210, 255, 0.45);
+  border-radius: 7px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  z-index: 6;
+}
+
+.chismi-panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  font-weight: bold;
+  letter-spacing: 0.7px;
+  color: #9be8ff;
+  margin-bottom: 7px;
+}
+
+.chismi-panel-header strong.warn {
+  color: #ffd866;
+}
+
+.chismi-panel-header strong.crit {
+  color: #ff5c5c;
+  animation: callPulse 0.6s steps(2, start) infinite;
+}
+
+.chismi-patience-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: #dce6f5;
+  margin-bottom: 8px;
+}
+
+.chismi-track {
+  flex: 1;
+  height: 10px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.chismi-fill {
+  width: 100%;
+  height: 100%;
+  background: #42e685;
+  transition: width 0.12s linear, background-color 0.2s ease;
+}
+
+.chismi-fill.warn {
+  background: #f5b938;
+}
+
+.chismi-fill.crit {
+  background: #ff3b4a;
+}
+
+.chismi-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.btn-chismi {
+  padding: 6px 9px;
+  background: rgba(26, 78, 120, 0.85);
+  border: 1px solid #6beeff;
+  border-radius: 5px;
+  color: #eef9ff;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: bold;
+  text-align: left;
+  cursor: pointer;
+}
+
+.btn-chismi:hover:not(:disabled) {
+  background: rgba(38, 108, 164, 0.95);
+}
+
+.btn-chismi.warn {
+  background: rgba(135, 76, 18, 0.86);
+  border-color: #ffbe55;
+  color: #fff3da;
+}
+
+.btn-chismi.warn:hover:not(:disabled) {
+  background: rgba(170, 96, 22, 0.95);
+}
+
+.btn-chismi:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.chismi-alert-badge {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 17px;
+  height: 17px;
+  line-height: 17px;
+  text-align: center;
+  border-radius: 50%;
+  background: #e62b2b;
+  border: 1px solid #ffe46b;
+  color: #ffe46b;
+  font-size: 11px;
+  font-weight: bold;
+  animation: callPulse 0.55s steps(2, start) infinite;
+}
+
 .cctv-rec {
   position: absolute;
   top: 52px;
@@ -1202,7 +1323,7 @@ body {
 
 .model-tabs {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -1240,6 +1361,13 @@ body {
   box-shadow: 0 0 14px rgba(255, 216, 102, 0.25);
 }
 
+.model-tab-btn.chismi-tab.active {
+  background: rgba(34, 130, 195, 0.24);
+  border-color: #5ed2ff;
+  color: #dff6ff;
+  box-shadow: 0 0 14px rgba(94, 210, 255, 0.28);
+}
+
 .models-dossier-wrap {
   width: 100%;
 }
@@ -1258,6 +1386,18 @@ body {
 
 .model-dossier-card.golden-card {
   border-color: #8c7026;
+}
+
+.model-dossier-card.chismi-card {
+  border-color: #2f7099;
+}
+
+.chismi-card .model-name {
+  color: #7ee3ff;
+}
+
+.chismi-card .model-tag {
+  color: #ffd866;
 }
 
 .model-canvas {
@@ -1703,6 +1843,24 @@ body {
     left: 16px;
     padding: 6px 10px;
     font-size: 11px;
+  }
+
+  .chismi-cam-panel {
+    top: 132px;
+    left: 16px;
+    width: 235px;
+    padding: 7px 9px;
+  }
+
+  .chismi-panel-header,
+  .chismi-patience-row {
+    font-size: 10px;
+    margin-bottom: 5px;
+  }
+
+  .btn-chismi {
+    padding: 4px 7px;
+    font-size: 9.5px;
   }
 
   .cctv-map-panel {

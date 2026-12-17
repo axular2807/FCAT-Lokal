@@ -15,21 +15,21 @@
   ];
 
   var NIGHT_PRESETS = {
-    1: { bonnie: 3, chica: 2, foxy: 1, freddy: 0, golden_freddy: 1 },
-    2: { bonnie: 5, chica: 4, foxy: 3, freddy: 1, golden_freddy: 2 },
-    3: { bonnie: 7, chica: 6, foxy: 5, freddy: 3, golden_freddy: 3 },
-    4: { bonnie: 10, chica: 9, foxy: 7, freddy: 6, golden_freddy: 5 },
-    5: { bonnie: 14, chica: 13, foxy: 11, freddy: 10, golden_freddy: 7 }
+    1: { bonnie: 3, chica: 2, foxy: 1, freddy: 0, golden_freddy: 1, sinLlave: 1 },
+    2: { bonnie: 5, chica: 4, foxy: 3, freddy: 1, golden_freddy: 2, sinLlave: 3 },
+    3: { bonnie: 7, chica: 6, foxy: 5, freddy: 3, golden_freddy: 3, sinLlave: 5 },
+    4: { bonnie: 10, chica: 9, foxy: 7, freddy: 6, golden_freddy: 5, sinLlave: 8 },
+    5: { bonnie: 14, chica: 13, foxy: 11, freddy: 10, golden_freddy: 7, sinLlave: 11 }
   };
 
   function AIManager(audio) {
     this.audio = audio;
-    this.levels = { bonnie: 0, chica: 0, foxy: 0, freddy: 0, golden_freddy: 0 };
+    this.levels = { bonnie: 0, chica: 0, foxy: 0, freddy: 0, golden_freddy: 0, sinLlave: 0 };
     this.isCustom = false;
     this.hourBonus = 0;
     this.camDisruptTimer = 0;
 
-    this.reset({ bonnie: 3, chica: 2, foxy: 1, freddy: 0, golden_freddy: 1 }, false);
+    this.reset({ bonnie: 3, chica: 2, foxy: 1, freddy: 0, golden_freddy: 1, sinLlave: 1 }, false);
   }
 
   AIManager.prototype.reset = function (levels, isCustom) {
@@ -38,7 +38,8 @@
       chica: Math.max(0, Math.min(20, levels.chica | 0)),
       foxy: Math.max(0, Math.min(20, levels.foxy | 0)),
       freddy: Math.max(0, Math.min(20, levels.freddy | 0)),
-      golden_freddy: Math.max(0, Math.min(20, levels.golden_freddy | 0))
+      golden_freddy: Math.max(0, Math.min(20, levels.golden_freddy | 0)),
+      sinLlave: Math.max(0, Math.min(20, (levels.sinLlave || 0) | 0))
     };
     this.isCustom = !!isCustom;
     this.hourBonus = 0;
@@ -97,6 +98,19 @@
       posterActive: false,
       inOffice: false,
       killTimer: 0
+    };
+
+    this.sinLlave = {
+      id: 'sinLlave',
+      name: 'Chismi',
+      location: 'CAM 3',
+      paciencia: 100,
+      phase: 1,
+      yaVoyCooldown: 0,
+      voiceTimer: 5.5,
+      bangTimer: 2.2,
+      bangShakeTimer: 0,
+      slitOpenTimer: 0
     };
   };
 
@@ -240,6 +254,7 @@
       jamLeft: false,
       jamRight: false,
       powerDrainPenalty: 0,
+      awakeDrainPenalty: 0,
       camDisrupted: this.camDisruptTimer > 0,
       bonnieEnteredDoor: false,
       chicaEnteredDoor: false
@@ -270,8 +285,115 @@
       }
     }
 
+    // 6. CHISMI / EL SIN LLAVE (detras de la persiana de CAM 4A)
+    this._updateSinLlave(aiDt, gameState, result);
+    if (result.jumpscare) return result;
+
     result.camDisrupted = this.camDisruptTimer > 0;
     return result;
+  };
+
+  AIManager.prototype._updateSinLlave = function (dt, gameState, result) {
+    var s = this.sinLlave;
+    if (s.yaVoyCooldown > 0) s.yaVoyCooldown = Math.max(0, s.yaVoyCooldown - dt);
+    if (s.bangShakeTimer > 0) s.bangShakeTimer = Math.max(0, s.bangShakeTimer - dt);
+    if (s.slitOpenTimer > 0) s.slitOpenTimer = Math.max(0, s.slitOpenTimer - dt);
+
+    var lvl = this._effectiveLevel('sinLlave');
+    if (lvl <= 0) {
+      s.paciencia = 100;
+      s.phase = 1;
+      return;
+    }
+
+    s.paciencia = Math.max(0, s.paciencia - (0.48 + lvl * 0.14) * dt);
+
+    if (s.paciencia <= 0) {
+      s.phase = 4;
+      this.audio.playChismiBreach();
+      result.jumpscare = 'sinLlave';
+      return;
+    }
+
+    if (s.paciencia < 40) {
+      s.phase = 3;
+      s.bangTimer -= dt;
+      if (s.bangTimer <= 0) {
+        var intensity = Math.max(0.15, Math.min(1, (40 - s.paciencia) / 40));
+        this.audio.playChismiBang(intensity);
+        s.bangShakeTimer = 0.28;
+        result.awakeDrainPenalty += 2.2;
+        s.bangTimer = Math.max(1.05, 3.1 - intensity * 1.95);
+      }
+    } else if (s.paciencia < 70) {
+      s.phase = 2;
+      s.voiceTimer -= dt;
+      if (s.voiceTimer <= 0) {
+        this.audio.playChismiVoice();
+        s.voiceTimer = 5.5 + Math.random() * 4.5;
+      }
+    } else {
+      s.phase = 1;
+    }
+  };
+
+  AIManager.prototype.sinLlaveSayYaVoy = function () {
+    if (this._effectiveLevel('sinLlave') <= 0 || this.sinLlave.yaVoyCooldown > 0) {
+      return { ok: false };
+    }
+    this.sinLlave.paciencia = Math.min(100, this.sinLlave.paciencia + 25);
+    this.sinLlave.phase = this.sinLlave.paciencia < 40 ? 3 : this.sinLlave.paciencia < 70 ? 2 : 1;
+    this.sinLlave.yaVoyCooldown = 5.0;
+    this.audio.playChismiYaVoy();
+    return { ok: true, powerCost: 1.0 };
+  };
+
+  AIManager.prototype.sinLlaveOpenSlit = function (gameState) {
+    if (this._effectiveLevel('sinLlave') <= 0) {
+      return { ok: false };
+    }
+    this.sinLlave.paciencia = 100;
+    this.sinLlave.phase = 1;
+    this.sinLlave.slitOpenTimer = 1.6;
+    this.audio.playChismiSlit();
+
+    var chicaEnteredDoor = false;
+    var triggeredAlert = false;
+
+    if (this.chica.location === 'CAM 3') {
+      this.chica.location = 'CAM 4A';
+      this.audio.playFootsteps(0.55, 0.14);
+      triggeredAlert = true;
+    } else if (this.chica.location === 'CAM 4A') {
+      this.chica.location = 'CAM 4B';
+      this.audio.playFootsteps(0.65, 0.16);
+      triggeredAlert = true;
+    } else if (this.chica.location === 'CAM 4B') {
+      this.chica.location = 'RIGHT_DOOR';
+      this.audio.playFootsteps(0.75, 0.22);
+      chicaEnteredDoor = true;
+      triggeredAlert = true;
+    }
+
+    if (this.freddy.location === 'CAM 3') {
+      this.freddy.location = 'CAM 4A';
+      this.audio.playFreddyLaugh();
+      triggeredAlert = true;
+    } else if (this.freddy.location === 'CAM 4A') {
+      this.freddy.location = 'CAM 4B';
+      this.audio.playFreddyLaugh();
+      triggeredAlert = true;
+    } else if (this.freddy.location === 'CAM 4B' && !this.freddy.inOffice) {
+      if (gameState && !gameState.rightDoorClosed) {
+        this.freddy.inOffice = true;
+        this.freddy.location = 'OFFICE_FREDDY_IN';
+        this.freddy.attackWait = 0;
+      }
+      this.audio.playFreddyLaugh();
+      triggeredAlert = true;
+    }
+
+    return { ok: true, chicaEnteredDoor: chicaEnteredDoor, triggeredAlert: triggeredAlert };
   };
 
   AIManager.prototype._updateBonnie = function (dt, gameState, result) {
@@ -513,6 +635,9 @@
     if (camId === 'CAM 2B' && this.goldenFreddy.posterActive) {
       list.push('golden_freddy');
     }
+    if (camId === 'CAM 3' && this._effectiveLevel('sinLlave') > 0) {
+      list.push('sinLlave');
+    }
     return list;
   };
 
@@ -522,6 +647,7 @@
       chica: this.chica.location,
       foxy: this.foxy.running ? 'CORRIENDO (CAM 2A)' : 'CAM 1C [Fase ' + this.foxy.stage + '/3]',
       freddy: this.freddy.location,
+      sinLlave: 'CAM 3 [' + Math.round(this.sinLlave.paciencia) + '% · Fase ' + this.sinLlave.phase + ']',
       golden_freddy: this.goldenFreddy.inOffice
         ? 'OFICINA'
         : this.goldenFreddy.posterActive

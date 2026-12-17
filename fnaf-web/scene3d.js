@@ -838,23 +838,83 @@ export function createLokalScene() {
   cam2bPoster.rotation.y = Math.PI / 2;
   cam2bGroup.add(cam2bPoster);
 
-  // --- CAM 3: Puerta de Entrada (X: 6.0..10.2, Z: -11.5..-7.5) ---
+  // --- CAM 3: Puerta de Entrada con cristal translucido y calle exterior (X: 6.0..12.2, Z: -11.5..-7.5) ---
   const cam3Group = new THREE.Group();
   scene.add(cam3Group);
   addBox(cam3Group, 4.2, 3.25, 0.2, wallMat, 8.1, 1.625, -11.5);
   addBox(cam3Group, 3.7, 3.25, 0.2, wallMat, 8.35, 1.625, -7.5);
-  addBox(cam3Group, 0.2, 3.25, 4.0, wallMat, 10.2, 1.625, -9.5);
-  // Puerta principal de entrada a la calle (X = 10.06, mirando hacia -X)
-  addBox(cam3Group, 0.16, 2.48, 1.68, metalMat, 10.08, 1.24, -9.5);
-  addBox(cam3Group, 0.14, 2.38, 1.48, new THREE.MeshStandardMaterial({ color: 0x1d2028, roughness: 0.55 }), 10.05, 1.19, -9.5);
-  addBox(cam3Group, 0.04, 1.05, 0.42, glassMat, 9.97, 1.58, -9.5);
-  addBox(cam3Group, 0.06, 0.07, 1.05, metalMat, 9.95, 1.08, -9.5);
+  // Pared este (X = 10.2) con vano central para la puerta principal (Z: -10.35..-8.65, Y: 0..2.45)
+  addBox(cam3Group, 0.2, 3.25, 1.15, wallMat, 10.2, 1.625, -10.925);
+  addBox(cam3Group, 0.2, 3.25, 1.15, wallMat, 10.2, 1.625, -8.075);
+  addBox(cam3Group, 0.2, 0.80, 1.70, wallMat, 10.2, 2.85, -9.5);
+
+  // Exterior oscuro fuera del local donde espera Chismi (X: 10.2..12.2, Z: -11.6..-7.4)
+  const sidewalk = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.1, 4.2),
+    new THREE.MeshStandardMaterial({ color: 0x161820, roughness: 0.92 })
+  );
+  sidewalk.rotation.x = -Math.PI / 2;
+  sidewalk.position.set(11.2, 0.008, -9.5);
+  cam3Group.add(sidewalk);
+  addBox(cam3Group, 0.16, 3.25, 4.2, darkWallMat, 12.2, 1.625, -9.5);
+  addBox(cam3Group, 2.0, 3.25, 0.16, darkWallMat, 11.2, 1.625, -11.55);
+  addBox(cam3Group, 2.0, 3.25, 0.16, darkWallMat, 11.2, 1.625, -7.45);
+
+  // Marco fijo del vano + felpudo + cartel verde ENTRADA
+  addBox(cam3Group, 0.24, 2.48, 0.08, metalMat, 10.16, 1.24, -10.35);
+  addBox(cam3Group, 0.24, 2.48, 0.08, metalMat, 10.16, 1.24, -8.65);
+  addBox(cam3Group, 0.24, 0.10, 1.78, metalMat, 10.16, 2.46, -9.5);
   addBox(cam3Group, 0.72, 0.02, 1.25, new THREE.MeshStandardMaterial({ color: 0x181a22, roughness: 0.95 }), 9.45, 0.01, -9.5);
+
+  // Puerta principal pivotante con amplio cristal translucido (bisagra en Z = -10.32)
+  const entranceDoorPivot = new THREE.Group();
+  entranceDoorPivot.position.set(10.12, 0, -10.32);
+  cam3Group.add(entranceDoorPivot);
+
+  const doorFrameMat = new THREE.MeshStandardMaterial({ color: 0x1e222c, metalness: 0.65, roughness: 0.45 });
+  const translucentGlassMat = new THREE.MeshPhysicalMaterial({
+    color: 0xaad8f0,
+    transparent: true,
+    opacity: 0.34,
+    roughness: 0.32,
+    metalness: 0.08,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const frostBandMat = new THREE.MeshBasicMaterial({
+    color: 0xcbe9f8,
+    transparent: true,
+    opacity: 0.16,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+
+  // Bastidor perimetral + zocalo inferior + tirador + paño translucido
+  addBox(entranceDoorPivot, 0.08, 2.38, 0.09, doorFrameMat, 0, 1.19, 0.045);
+  addBox(entranceDoorPivot, 0.08, 2.38, 0.09, doorFrameMat, 0, 1.19, 1.595);
+  addBox(entranceDoorPivot, 0.08, 0.10, 1.64, doorFrameMat, 0, 2.36, 0.82);
+  addBox(entranceDoorPivot, 0.08, 0.68, 1.64, doorFrameMat, 0, 0.34, 0.82);
+  addBox(entranceDoorPivot, 0.06, 0.06, 1.12, metalMat, -0.05, 1.06, 0.82);
+
+  const doorGlass = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.62, 1.46), translucentGlassMat);
+  doorGlass.position.set(0, 1.50, 0.82);
+  entranceDoorPivot.add(doorGlass);
+  for (const gy of [1.14, 1.92]) {
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.09, 1.45), frostBandMat);
+    band.position.set(0, gy, 0.82);
+    entranceDoorPivot.add(band);
+  }
+
+  // Luz fria azulada de la pantalla del movil sobre la cara de Chismi fuera del local
+  const chismiPhoneLight = new THREE.PointLight(0x5ec8ff, 0, 4.4, 1.4);
+  chismiPhoneLight.position.set(10.42, 1.54, -9.5);
+  cam3Group.add(chismiPhoneLight);
+
   const exitSign = new THREE.Mesh(
     new THREE.PlaneGeometry(0.86, 0.30),
     new THREE.MeshBasicMaterial({ map: getLabelTex('ENTRADA', 'ENTRADA', '#0c2414', '#4dff88', 40) })
   );
-  exitSign.position.set(10.02, 2.68, -9.5);
+  exitSign.position.set(10.02, 2.74, -9.5);
   exitSign.rotation.y = -Math.PI / 2;
   cam3Group.add(exitSign);
   const cam3Light = new THREE.PointLight(0xc8ffe0, 2.0, 11.5, 1.5);
@@ -870,8 +930,8 @@ export function createLokalScene() {
     new THREE.PlaneGeometry(0.74, 0.96),
     new THREE.MeshStandardMaterial({ map: getPosterRatTex(), roughness: 0.8 })
   );
-  hallPoster.position.set(6.38, 1.72, -5.4);
-  hallPoster.rotation.y = -Math.PI / 2;
+  hallPoster.position.set(3.62, 1.72, -5.6);
+  hallPoster.rotation.y = Math.PI / 2;
   cam4aGroup.add(hallPoster);
   const cam4aLight = new THREE.PointLight(0xd8e2ff, 3.6, 11.5, 1.5);
   cam4aLight.position.set(5.0, 2.85, -6.4);
@@ -947,7 +1007,8 @@ export function createLokalScene() {
     chica: createCharacterModel('chica'),
     foxy: createCharacterModel('foxy'),
     freddy: createCharacterModel('freddy'),
-    golden_freddy: createCharacterModel('golden_freddy')
+    golden_freddy: createCharacterModel('golden_freddy'),
+    sinLlave: createCharacterModel('sinLlave')
   };
   for (const k of Object.keys(characters)) {
     scene.add(characters[k]);
@@ -1141,24 +1202,51 @@ export function createLokalScene() {
     rightCurtain.position.x = -8.15 + openFrac * 0.88;
     rightCurtain.scale.x = 1 - openFrac * 0.45;
 
-    // Barrido automatico suave en las camaras CCTV + linterna activa
+    // Barrido automatico suave en las camaras CCTV + linterna activa + puerta de cristal de Chismi en CAM 3
     const sweep = Math.sin(time * 0.55) * 0.85;
     const activeCamId = state.currentCam || 'CAM 1A';
+    const sinObj = ai ? ai.sinLlave : null;
+    const sinActive = !isOutage && !!(ai && ai.levels && ai.levels.sinLlave > 0);
+    const chismiShake = sinObj && sinObj.bangShakeTimer > 0 ? Math.min(1, sinObj.bangShakeTimer / 0.28) : 0;
+
+    chismiPhoneLight.intensity = inCctv && activeCamId === 'CAM 3' && sinActive
+      ? (sinObj && sinObj.phase >= 3 ? 2.6 : 1.95) + Math.sin(time * 12) * 0.2
+      : 0;
+
+    if (sinObj && sinObj.phase === 4) {
+      entranceDoorPivot.rotation.y = -1.25;
+      entranceDoorPivot.position.set(10.12, 0, -10.32);
+    } else if (sinObj && sinObj.slitOpenTimer > 0) {
+      entranceDoorPivot.rotation.y = -0.34;
+      entranceDoorPivot.position.set(10.12, 0, -10.32);
+    } else if (chismiShake > 0) {
+      entranceDoorPivot.rotation.y = (Math.random() - 0.5) * 0.08 * chismiShake;
+      entranceDoorPivot.position.set(10.12 + (Math.random() - 0.5) * 0.03 * chismiShake, 0, -10.32);
+    } else {
+      entranceDoorPivot.rotation.y = 0;
+      entranceDoorPivot.position.set(10.12, 0, -10.32);
+    }
+
     for (const camId of Object.keys(cameras)) {
       const c = cameras[camId];
       const bt = c.userData.baseTarget;
       let tx = bt.x;
+      let ty = bt.y;
       let tz = bt.z;
       if (camId === 'CAM 3') {
         tz = bt.z + sweep * 0.45;
+        if (chismiShake > 0) {
+          ty += (Math.random() - 0.5) * 0.11 * chismiShake;
+          tz += (Math.random() - 0.5) * 0.14 * chismiShake;
+        }
       } else {
         const sx = camId === 'CAM 2A' || camId === 'CAM 4A' ? sweep * 0.35 : sweep;
         tx = bt.x + sx;
       }
-      c.lookAt(tx, bt.y, tz);
+      c.lookAt(tx, ty, tz);
       if (camLightOn && camId === activeCamId) {
         camFlashlight.position.copy(c.position);
-        camFlashlight.target.position.set(tx, bt.y, tz);
+        camFlashlight.target.position.set(tx, ty, tz);
         camFlashlight.target.updateMatrixWorld();
       }
     }
@@ -1238,6 +1326,20 @@ export function createLokalScene() {
         updateCharacterPose(characters.golden_freddy, 'golden_freddy', 'seated', time, 1);
       } else {
         characters.golden_freddy.visible = false;
+      }
+
+      // Chismi / El Sin Llave (sinLlave) fuera de la puerta translucida de CAM 3
+      if (!isOutage && sinActive && sinObj) {
+        characters.sinLlave.visible = true;
+        const sinPhase = sinObj.phase || 1;
+        const sinX = sinPhase === 1 ? 10.88 : sinPhase === 2 ? 10.68 : 10.50;
+        characters.sinLlave.position.set(sinX, 0, -9.50);
+        characters.sinLlave.rotation.y = -Math.PI / 2;
+        const sinPose = sinPhase >= 3 ? 'chismi_banging' : sinPhase === 2 ? 'chismi_impatient' : 'chismi_calm';
+        const sinGlow = sinPhase >= 3 ? 1.0 : sinPhase === 2 ? 0.85 : 0.60;
+        updateCharacterPose(characters.sinLlave, 'sinLlave', sinPose, time, sinGlow);
+      } else {
+        characters.sinLlave.visible = false;
       }
     }
   }

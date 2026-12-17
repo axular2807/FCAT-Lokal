@@ -10,10 +10,10 @@
   <meta name="apple-mobile-web-app-title" content="Lokal Andoni">
   <meta name="format-detection" content="telephone=no">
   <title>5 Noches en Lokal Andoni</title>
-  <link rel="manifest" href="manifest.json?v=38">
+  <link rel="manifest" href="manifest.json?v=43">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=38">
+  <link rel="stylesheet" href="style.css?v=43">
   <script type="importmap">
     {
       "imports": {
@@ -107,10 +107,15 @@
             <input id="ai-golden" type="range" min="0" max="20" value="1">
           </div>
 
+          <div class="ai-slider-row">
+            <label for="ai-sinllave">Chismi — El Sin Llave (CAM 3) <span id="val-sinllave" class="ai-val">1</span></label>
+            <input id="ai-sinllave" type="range" min="0" max="20" value="1">
+          </div>
+
           <div class="preset-quick-row">
-            <button type="button" class="btn-mini" data-preset="0,0,0,0,0">Calma (0)</button>
-            <button type="button" class="btn-mini" data-preset="10,10,10,10,10">Difícil (10)</button>
-            <button type="button" class="btn-mini danger" data-preset="20,20,20,20,20">Modo 5/20</button>
+            <button type="button" class="btn-mini" data-preset="0,0,0,0,0,0">Calma (0)</button>
+            <button type="button" class="btn-mini" data-preset="10,10,10,10,10,10">Difícil (10)</button>
+            <button type="button" class="btn-mini danger" data-preset="20,20,20,20,20,20">Modo 6/20</button>
           </div>
 
           <hr class="divider">
@@ -156,6 +161,7 @@
             <button type="button" class="model-tab-btn" data-model-tab="foxy">NAVAJITAS</button>
             <button type="button" class="model-tab-btn" data-model-tab="freddy">RAT</button>
             <button type="button" class="model-tab-btn golden-tab" data-model-tab="golden_freddy">AXULAR</button>
+            <button type="button" class="model-tab-btn chismi-tab" data-model-tab="sinLlave">CHISMI</button>
           </div>
 
           <div class="models-dossier-wrap">
@@ -273,6 +279,29 @@
                 </div>
               </div>
             </article>
+
+            <!-- 6. CHISMI -->
+            <article class="model-dossier-card chismi-card hidden" data-model-panel="sinLlave">
+              <canvas class="model-canvas" data-model="sinLlave" width="240" height="324"></canvas>
+              <div class="model-dossier-body">
+                <div class="dossier-header">
+                  <div class="model-name">CHISMI (EL SIN LLAVE)</div>
+                  <div class="model-tag">Puerta Exterior · CAM 3 (Puerta Entrada)</div>
+                </div>
+                <div class="dossier-block">
+                  <div class="dossier-block-title">PERFIL</div>
+                  <p class="model-desc">Se dejó las llaves fuera y espera tras el cristal translúcido de la puerta de <strong>CAM 3</strong> con su mochila, sudadera blanca, perilla, bigote, raya en la ceja y el móvil iluminándole la cara.</p>
+                </div>
+                <div class="dossier-block attack">
+                  <div class="dossier-block-title">⚔️ CÓMO ATACA</div>
+                  <p class="model-desc">Su <strong>Paciencia</strong> baja progresivamente en 4 fases (Tranquilo → Impaciente con voz/móvil → Golpeando la puerta y drenando tu <strong>Vigilia</strong>). Si llega al <strong>0%</strong>, fuerza la entrada con un jumpscare directo que <strong>ignora las puertas</strong>.</p>
+                </div>
+                <div class="dossier-block defense">
+                  <div class="dossier-block-title">🛡️ CÓMO DEFENDERSE</div>
+                  <p class="model-desc">En <strong>CAM 3</strong> usa <strong>Decir "Ya voy"</strong> (+25% paciencia, -1% batería, 5s cooldown) o <strong>Abrir rendija</strong> (100% paciencia, pero si otro colega está en CAM 3/4A/4B avanzará hacia tu puerta derecha).</p>
+                </div>
+              </div>
+            </article>
           </div>
         </div>
       </section>
@@ -359,6 +388,23 @@
           </div>
           <button id="btn-cam-light" type="button" class="btn-cam-light pointer-auto" title="Linterna en cámara (L)">🔦 Linterna [L]</button>
 
+          <!-- Panel exclusivo de CAM 3 para controlar la paciencia de Chismi -->
+          <div id="chismi-cam-panel" class="chismi-cam-panel hidden pointer-auto">
+            <div class="chismi-panel-header">
+              <span>🚪 CHISMI · EL SIN LLAVE</span>
+              <strong id="chismi-phase-badge">TRANQUILO</strong>
+            </div>
+            <div class="chismi-patience-row">
+              <span>Paciencia:</span>
+              <div class="chismi-track"><div id="chismi-patience-fill" class="chismi-fill"></div></div>
+              <strong id="chismi-patience-val">100%</strong>
+            </div>
+            <div class="chismi-actions">
+              <button id="btn-chismi-yavoy" type="button" class="btn-chismi">🗣️ Decir "Ya voy" (+25% · -1% ⚡)</button>
+              <button id="btn-chismi-slit" type="button" class="btn-chismi warn">🔓 Abrir rendija (100% · ¡Riesgo!)</button>
+            </div>
+          </div>
+
           <div class="cctv-map-panel pointer-auto">
             <div class="map-title">PLANO LOKAL ANDONI</div>
             <div class="map-diagram">
@@ -372,7 +418,7 @@
               <button type="button" class="cam-node" data-cam="CAM 1C" style="left: 14px; top: 96px;">CAM 1C<small>Rincón VIP</small><span class="radar-dots" data-radar="CAM 1C"></span></button>
               <button type="button" class="cam-node" data-cam="CAM 2A" style="left: 44px; top: 162px;">CAM 2A<small>Pas. Baños</small><span class="radar-dots" data-radar="CAM 2A"></span></button>
               <button type="button" class="cam-node" data-cam="CAM 2B" style="left: 44px; top: 214px;">CAM 2B<small>Esq. Nevera</small><span class="radar-dots" data-radar="CAM 2B"></span></button>
-              <button type="button" class="cam-node" data-cam="CAM 3" style="left: 176px; top: 104px;">CAM 3<small>Entrada</small><span class="radar-dots" data-radar="CAM 3"></span></button>
+              <button type="button" class="cam-node" data-cam="CAM 3" style="left: 176px; top: 104px;">CAM 3<small>Entrada</small><span id="cam3-chismi-alert" class="chismi-alert-badge hidden" title="¡Chismi está golpeando la puerta!">⚠</span><span class="radar-dots" data-radar="CAM 3"></span></button>
               <button type="button" class="cam-node" data-cam="CAM 4A" style="left: 176px; top: 162px;">CAM 4A<small>Pas. Entrada</small><span class="radar-dots" data-radar="CAM 4A"></span></button>
               <button type="button" class="cam-node" data-cam="CAM 4B" style="left: 176px; top: 214px;">CAM 4B<small>Esq. Altavoz</small><span class="radar-dots" data-radar="CAM 4B"></span></button>
 
@@ -440,11 +486,11 @@
   </div>
 
   <!-- Carga modular Three.js + logica principal -->
-  <script src="audio.js?v=38"></script>
-  <script src="ai.js?v=38"></script>
-  <script src="engine.js?v=38"></script>
+  <script src="audio.js?v=43"></script>
+  <script src="ai.js?v=43"></script>
+  <script src="engine.js?v=43"></script>
   <script type="module">
-    import { Renderer3D } from './camera3d.js?v=38';
+    import { Renderer3D } from './camera3d.js?v=43';
     window.FNAF = window.FNAF || {};
     window.FNAF.Renderer = Renderer3D;
     if (document.readyState === 'loading') {
