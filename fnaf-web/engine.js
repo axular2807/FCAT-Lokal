@@ -56,6 +56,7 @@
     this.monitorOpen = false;
     this.currentCam = 'CAM 1A';
     this.camDisrupted = false;
+    this.camLightOn = false;
 
     // Sistema de vigilia (sueno), azucar y 5 chocolates con reposicion
     this.awake = 100.0;
@@ -195,6 +196,7 @@
       cctvCamTitle: document.getElementById('cctv-cam-title'),
       cctvCamSubtitle: document.getElementById('cctv-cam-subtitle'),
       cctvDisrupted: document.getElementById('cctv-disrupted'),
+      btnCamLight: document.getElementById('btn-cam-light'),
 
       winClock: document.getElementById('win-clock'),
       winSubtitle: document.getElementById('win-subtitle'),
@@ -434,6 +436,13 @@
       }
     });
 
+    if (this.dom.btnCamLight) {
+      this.dom.btnCamLight.addEventListener('click', function () {
+        self.audio.init();
+        self._toggleCamLight();
+      });
+    }
+
     // Botones del minimapa CCTV
     for (var c = 0; c < this.camButtons.length; c++) {
       this.camButtons[c].addEventListener('click', function () {
@@ -557,6 +566,8 @@
         self._useRolledChoco();
       } else if (e.code === 'KeyR' && !self.monitorOpen) {
         self._startChocoRestock();
+      } else if (e.code === 'KeyL' && self.monitorOpen) {
+        self._toggleCamLight();
       } else if (e.code === 'KeyM') {
         self.audio.toggleMute();
         self._updateMuteButtons();
@@ -871,6 +882,7 @@
     this.monitorOpen = false;
     this.currentCam = 'CAM 1A';
     this.camDisrupted = false;
+    this.camLightOn = false;
     this.bonnieWindowScared = false;
     this.chicaWindowScared = false;
     this.panOffset = 0;
@@ -937,6 +949,7 @@
     this.audio.stopAllLoops();
     this.audio.playSugarCrash();
     this.monitorOpen = false;
+    this.camLightOn = false;
     this.leftLightOn = false;
     this.rightLightOn = false;
     this._triggerGameOver();
@@ -1003,6 +1016,15 @@
     this._recomputeUsage();
   };
 
+  GameEngine.prototype._toggleCamLight = function () {
+    if (this.state !== STATES.PLAYING || !this.monitorOpen) return;
+    this.camLightOn = !this.camLightOn;
+    this.audio.playLightSwitch();
+    this.audio.setLightHum(this.camLightOn);
+    this._recomputeUsage();
+    this._updateHUD();
+  };
+
   GameEngine.prototype._toggleMonitor = function () {
     this.monitorOpen = !this.monitorOpen;
     this.audio.playMonitorToggle(this.monitorOpen);
@@ -1014,6 +1036,7 @@
       // Apaga las luces de pasillo al levantar el monitor (como en FNAF 1)
       this.leftLightOn = false;
       this.rightLightOn = false;
+      this.camLightOn = false;
       this.audio.setLightHum(false);
       this.audio.setCameraStatic(true);
       this.audio.setAmbientDuck(true);
@@ -1023,6 +1046,8 @@
       this.ai.onMonitorOpened(this._buildGameStateSnapshot());
       this.ai.onCameraViewed(this.currentCam, this._buildGameStateSnapshot());
     } else {
+      this.camLightOn = false;
+      this.audio.setLightHum(false);
       this.audio.setCameraStatic(false);
       this.audio.setAmbientDuck(false);
       this.dom.cctvOverlay.classList.add('hidden');
@@ -1073,6 +1098,7 @@
     if (this.leftLightOn) bars++;
     if (this.rightLightOn) bars++;
     if (this.monitorOpen) bars++;
+    if (this.monitorOpen && this.camLightOn) bars++;
     this.usageBars = bars;
   };
 
@@ -1097,6 +1123,7 @@
     this.leftLightOn = false;
     this.rightLightOn = false;
     this.monitorOpen = false;
+    this.camLightOn = false;
     this.usageBars = 0;
 
     this.outagePhase = 0;
@@ -1108,6 +1135,7 @@
   GameEngine.prototype._triggerJumpscare = function (animatronicId) {
     this.audio.stopAllLoops();
     this.monitorOpen = false;
+    this.camLightOn = false;
     this.leftLightOn = false;
     this.rightLightOn = false;
     this.jumpscareBy = animatronicId || 'freddy';
@@ -1414,6 +1442,12 @@
       }
     }
 
+    if (this.dom.btnCamLight) {
+      var camLit = this.monitorOpen && this.camLightOn;
+      this.dom.btnCamLight.classList.toggle('on', camLit);
+      this.dom.btnCamLight.textContent = camLit ? '🔦 Linterna: ON [L]' : '🔦 Linterna [L]';
+    }
+
     var barEls = this.dom.usageBars.children;
     for (var i = 0; i < barEls.length; i++) {
       var active = i < this.usageBars;
@@ -1516,6 +1550,7 @@
         {
           currentCam: this.currentCam,
           camDisrupted: this.camDisrupted,
+          camLightOn: this.camLightOn,
           awake: this.awake,
           sugar: this.sugar,
           chocoEffect: chocoEffect,

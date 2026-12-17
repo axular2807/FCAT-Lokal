@@ -760,6 +760,11 @@ export function createLokalScene() {
     'CAM 4B': makeCam([6.0, 2.58, -3.1], [4.8, 1.05, 0.3])
   };
 
+  // Linterna unica reutilizable para la camara CCTV activa
+  const camFlashlight = new THREE.SpotLight(0xeef8ff, 0, 22, Math.PI / 4.4, 0.48, 1.0);
+  scene.add(camFlashlight);
+  scene.add(camFlashlight.target);
+
   // =========================================================
   // 4. MODELOS 3D DE PERSONAJES EN EL MUNDO
   // =========================================================
@@ -802,18 +807,19 @@ export function createLokalScene() {
   function updateWorld(state, ai, time) {
     const isOutage = state.mode === 'POWER_OUTAGE';
     const inCctv = !!state.inCctv;
+    const camLightOn = inCctv && !isOutage && !!state.camLightOn;
 
     // Luces por modo de vista (en oficina los pasillos no reciben luz de las salas CCTV)
-    hemi.intensity = isOutage ? 0.06 : inCctv ? 0.92 : 0.34;
+    hemi.intensity = isOutage ? 0.06 : inCctv ? (camLightOn ? 0.58 : 0.42) : 0.34;
     officeLight.intensity = isOutage ? 0 : 4.5;
-    tvBlueLight.intensity = inCctv ? 3.8 : 0;
-    consoleGreenLight.intensity = inCctv ? 2.2 : 0;
-    cam1bLight.intensity = inCctv ? 3.2 : 0;
-    vipLight.intensity = inCctv ? 3.4 : 0;
-    westHallLight.intensity = inCctv ? 3.0 : 0;
-    fridgeLight.intensity = inCctv ? 3.4 : 0;
-    cam4aLight.intensity = inCctv ? 2.9 : 0;
-    eastLight.intensity = inCctv ? 3.4 : 0;
+    tvBlueLight.intensity = inCctv ? 2.2 : 0;
+    consoleGreenLight.intensity = inCctv ? 1.4 : 0;
+    cam1bLight.intensity = inCctv ? 1.6 : 0;
+    vipLight.intensity = inCctv ? 1.7 : 0;
+    westHallLight.intensity = inCctv ? 1.5 : 0;
+    fridgeLight.intensity = inCctv ? 1.8 : 0;
+    cam4aLight.intensity = inCctv ? 1.5 : 0;
+    eastLight.intensity = inCctv ? 1.8 : 0;
     if (!isOutage) {
       fanBlades.rotation.z = -time * 18;
     }
@@ -892,14 +898,22 @@ export function createLokalScene() {
     rightCurtain.position.x = -8.15 + openFrac * 0.88;
     rightCurtain.scale.x = 1 - openFrac * 0.45;
 
-    // Barrido automatico suave en las 7 camaras CCTV
+    // Barrido automatico suave en las 7 camaras CCTV + linterna activa
     const sweep = Math.sin(time * 0.55) * 0.85;
+    const activeCamId = state.currentCam || 'CAM 1A';
     for (const camId of Object.keys(cameras)) {
       const c = cameras[camId];
       const bt = c.userData.baseTarget;
       const sx = camId === 'CAM 2A' || camId === 'CAM 4A' ? sweep * 0.35 : sweep;
-      c.lookAt(bt.x + sx, bt.y, bt.z);
+      const tx = bt.x + sx;
+      c.lookAt(tx, bt.y, bt.z);
+      if (camLightOn && camId === activeCamId) {
+        camFlashlight.position.copy(c.position);
+        camFlashlight.target.position.set(tx, bt.y, bt.z);
+        camFlashlight.target.updateMatrixWorld();
+      }
     }
+    camFlashlight.intensity = camLightOn ? (Math.random() > 0.06 ? 15.0 : 5.5) : 0;
 
     // Posicion y pose de cada personaje segun la IA
     if (ai) {

@@ -744,6 +744,36 @@ body {
   letter-spacing: 1.5px;
 }
 
+.btn-cam-light {
+  position: absolute;
+  top: 132px;
+  left: 46px;
+  z-index: 6;
+  padding: 8px 14px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: bold;
+  letter-spacing: 0.8px;
+  color: #dce8e0;
+  background: rgba(12, 16, 20, 0.82);
+  border: 1px solid rgba(190, 215, 200, 0.55);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, box-shadow 0.12s, color 0.12s;
+}
+
+.btn-cam-light:hover {
+  background: rgba(24, 34, 42, 0.92);
+  border-color: #ffffff;
+}
+
+.btn-cam-light.on {
+  background: rgba(255, 224, 96, 0.26);
+  border-color: #ffe885;
+  color: #fff8d6;
+  box-shadow: 0 0 18px rgba(255, 220, 90, 0.45);
+}
+
 .cctv-rec {
   position: absolute;
   top: 52px;
@@ -1368,6 +1398,13 @@ body {
 
   .cctv-cam-subtitle {
     font-size: 10px;
+  }
+
+  .btn-cam-light {
+    top: 94px;
+    left: 16px;
+    padding: 6px 10px;
+    font-size: 11px;
   }
 
   .cctv-map-panel {

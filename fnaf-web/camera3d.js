@@ -508,7 +508,13 @@ export class Renderer3D {
     this.smokeGroup.visible = false;
 
     this.world.updateWorld(
-      { mode: 'PLAYING', inCctv: true, chocoStock: window.FNAF && window.FNAF.game ? window.FNAF.game.chocoStock : 5 },
+      {
+        mode: 'PLAYING',
+        inCctv: true,
+        currentCam: state.currentCam,
+        camLightOn: !!state.camLightOn,
+        chocoStock: window.FNAF && window.FNAF.game ? window.FNAF.game.chocoStock : 5
+      },
       ai,
       time
     );
@@ -517,9 +523,9 @@ export class Renderer3D {
     this._renderWithPost(this.world.scene, cam, {
       time,
       cctv: true,
-      staticAmount: state.camDisrupted ? 0.52 : 0.11,
+      staticAmount: state.camDisrupted ? 0.52 : state.camLightOn ? 0.08 : 0.12,
       disrupted: state.camDisrupted ? 1.0 : 0.0,
-      vignette: 0.58,
+      vignette: state.camLightOn ? 0.44 : 0.62,
       awake: state.awake,
       sugar: state.sugar || 0,
       chocoEffect: (state.chocoEffect || 0) * 0.6,

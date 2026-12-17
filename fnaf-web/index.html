@@ -10,10 +10,10 @@
   <meta name="apple-mobile-web-app-title" content="Lokal Andoni">
   <meta name="format-detection" content="telephone=no">
   <title>5 Noches en Lokal Andoni</title>
-  <link rel="manifest" href="manifest.json?v=32">
+  <link rel="manifest" href="manifest.json?v=33">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=32">
+  <link rel="stylesheet" href="style.css?v=33">
   <script type="importmap">
     {
       "imports": {
@@ -63,7 +63,7 @@
           </div>
 
           <div class="controls-hint">
-            <code>←</code>/<code>→</code> Mirar · <code>Q</code>/<code>A</code> Izq · <code>E</code>/<code>D</code> Der · <code>F</code> Calada · <code>R</code> Reponer · <code>Espacio</code> Monitor
+            <code>←</code>/<code>→</code> Mirar · <code>Q</code>/<code>A</code> Izq · <code>E</code>/<code>D</code> Der · <code>F</code> Calada · <code>R</code> Reponer · <code>Espacio</code> Monitor · <code>L</code> Linterna
           </div>
         </div>
       </section>
@@ -263,6 +263,7 @@
             <div id="cctv-cam-title" class="cctv-cam-title">CAM 1A — Zona Sofás</div>
             <div id="cctv-cam-subtitle" class="cctv-cam-subtitle">TRANSMISIÓN EN VIVO</div>
           </div>
+          <button id="btn-cam-light" type="button" class="btn-cam-light pointer-auto" title="Linterna en cámara (L)">🔦 Linterna [L]</button>
 
           <div class="cctv-map-panel pointer-auto">
             <div class="map-title">PLANO LOKAL ANDONI</div>
@@ -341,11 +342,11 @@
   </div>
 
   <!-- Carga modular Three.js + logica principal -->
-  <script src="audio.js?v=32"></script>
-  <script src="ai.js?v=32"></script>
-  <script src="engine.js?v=32"></script>
+  <script src="audio.js?v=33"></script>
+  <script src="ai.js?v=33"></script>
+  <script src="engine.js?v=33"></script>
   <script type="module">
-    import { Renderer3D } from './camera3d.js?v=32';
+    import { Renderer3D } from './camera3d.js?v=33';
     window.FNAF = window.FNAF || {};
     window.FNAF.Renderer = Renderer3D;
     if (document.readyState === 'loading') {
