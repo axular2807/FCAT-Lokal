@@ -977,5 +977,52 @@
     }
   };
 
+  AudioEngine.prototype.playSugarCrash = function () {
+    if (!this.init()) return;
+    var now = this.ctx.currentTime;
+
+    // Latidos acelerados antes del colapso por azucar
+    var beats = [0, 0.20, 0.37, 0.52];
+    for (var i = 0; i < beats.length; i++) {
+      var bt = now + beats[i];
+      var thud = this.ctx.createOscillator();
+      var thudGain = this.ctx.createGain();
+      thud.type = 'sine';
+      thud.frequency.setValueAtTime(105, bt);
+      thud.frequency.exponentialRampToValueAtTime(38, bt + 0.14);
+
+      thudGain.gain.setValueAtTime(0.001, bt);
+      thudGain.gain.linearRampToValueAtTime(0.36, bt + 0.015);
+      thudGain.gain.exponentialRampToValueAtTime(0.001, bt + 0.16);
+
+      thud.connect(thudGain);
+      thudGain.connect(this.compressor);
+      thud.start(bt);
+      thud.stop(bt + 0.17);
+    }
+
+    // Pitido descendente y apagado tras el subidon
+    var dropOsc = this.ctx.createOscillator();
+    var dropGain = this.ctx.createGain();
+    dropOsc.type = 'sawtooth';
+    dropOsc.frequency.setValueAtTime(760, now + 0.54);
+    dropOsc.frequency.exponentialRampToValueAtTime(110, now + 1.48);
+
+    var lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(1800, now + 0.54);
+    lp.frequency.exponentialRampToValueAtTime(280, now + 1.48);
+
+    dropGain.gain.setValueAtTime(0.001, now + 0.54);
+    dropGain.gain.linearRampToValueAtTime(0.22, now + 0.60);
+    dropGain.gain.exponentialRampToValueAtTime(0.001, now + 1.52);
+
+    dropOsc.connect(lp);
+    lp.connect(dropGain);
+    dropGain.connect(this.compressor);
+    dropOsc.start(now + 0.54);
+    dropOsc.stop(now + 1.54);
+  };
+
   window.FNAF.AudioEngine = AudioEngine;
 })();

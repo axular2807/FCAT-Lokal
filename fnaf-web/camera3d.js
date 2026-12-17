@@ -22,6 +22,7 @@ const FRAGMENT_SHADER = `
   uniform float uDisrupted;
   uniform float uVignette;
   uniform float uAwake;
+  uniform float uSugar;
   uniform float uChocoEffect;
   uniform float uChocoBurst;
   varying vec2 vUv;
@@ -101,6 +102,14 @@ const FRAGMENT_SHADER = `
       col *= lidMask;
     }
 
+    // Pulso de peligro por exceso de azucar (uSugar > 60)
+    if (uSugar > 60.0) {
+      float s = clamp((uSugar - 60.0) / 40.0, 0.0, 1.0);
+      float beat = 0.5 + 0.5 * sin(uTime * (6.0 + s * 8.0));
+      float rush = smoothstep(0.28, 0.85, length(uv - 0.5));
+      col += vec3(0.95, 0.10, 0.30) * rush * s * (0.28 + beat * 0.42);
+    }
+
     gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
   }
 `;
@@ -156,6 +165,7 @@ export class Renderer3D {
         uDisrupted: { value: 0 },
         uVignette: { value: 0.65 },
         uAwake: { value: 100 },
+        uSugar: { value: 0 },
         uChocoEffect: { value: 0 },
         uChocoBurst: { value: 0 }
       },
@@ -324,6 +334,7 @@ export class Renderer3D {
     this.postMat.uniforms.uDisrupted.value = opts.disrupted ? 1.0 : 0.0;
     this.postMat.uniforms.uVignette.value = opts.vignette !== undefined ? opts.vignette : 0.62;
     this.postMat.uniforms.uAwake.value = opts.awake !== undefined ? opts.awake : 100.0;
+    this.postMat.uniforms.uSugar.value = opts.sugar !== undefined ? opts.sugar : 0.0;
     this.postMat.uniforms.uChocoEffect.value = opts.chocoEffect || 0.0;
     this.postMat.uniforms.uChocoBurst.value = opts.chocoBurst || 0.0;
 
@@ -458,10 +469,12 @@ export class Renderer3D {
 
     const fx = !isOutage ? state.chocoEffect || 0 : 0;
     const awakeDrowsy = state.awake < 65 ? (65 - state.awake) / 65 : 0;
+    const sugarHigh = !isOutage && (state.sugar || 0) > 65 ? ((state.sugar || 0) - 65) / 35 : 0;
+    const sugarShake = sugarHigh * (0.008 + Math.max(0, Math.sin(time * 11.0)) * 0.008);
 
-    const swayY = fx * Math.sin(time * 1.9) * 0.03 + awakeDrowsy * Math.sin(time * 1.1) * 0.02;
-    const swayPitch = fx * Math.sin(time * 2.2) * 0.025 - awakeDrowsy * 0.05;
-    const swayRoll = fx * Math.sin(time * 1.7) * 0.022;
+    const swayY = fx * Math.sin(time * 1.9) * 0.03 + awakeDrowsy * Math.sin(time * 1.1) * 0.02 + Math.sin(time * 31) * sugarShake;
+    const swayPitch = fx * Math.sin(time * 2.2) * 0.025 - awakeDrowsy * 0.05 + Math.cos(time * 27) * sugarShake;
+    const swayRoll = fx * Math.sin(time * 1.7) * 0.022 + Math.sin(time * 23) * sugarShake * 0.8;
 
     this.playerCam.rotation.y = this.currentYaw + swayY;
     this.playerCam.rotation.x = swayPitch;
@@ -484,6 +497,7 @@ export class Renderer3D {
       disrupted: 0,
       vignette: isOutage ? 0.86 : 0.45,
       awake: state.awake,
+      sugar: !isOutage ? state.sugar || 0 : 0,
       chocoEffect: fx,
       chocoBurst: !isOutage ? state.chocoBurst : 0
     });
@@ -507,6 +521,7 @@ export class Renderer3D {
       disrupted: state.camDisrupted ? 1.0 : 0.0,
       vignette: 0.58,
       awake: state.awake,
+      sugar: state.sugar || 0,
       chocoEffect: (state.chocoEffect || 0) * 0.6,
       chocoBurst: (state.chocoBurst || 0) * 0.5
     });

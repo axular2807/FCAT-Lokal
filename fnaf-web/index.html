@@ -10,10 +10,10 @@
   <meta name="apple-mobile-web-app-title" content="Lokal Andoni">
   <meta name="format-detection" content="telephone=no">
   <title>5 Noches en Lokal Andoni</title>
-  <link rel="manifest" href="manifest.json?v=31">
+  <link rel="manifest" href="manifest.json?v=32">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=31">
+  <link rel="stylesheet" href="style.css?v=32">
   <script type="importmap">
     {
       "imports": {
@@ -237,6 +237,11 @@
             <div class="awake-track"><div id="awake-fill" class="awake-fill"></div></div>
             <strong id="hud-awake">100%</strong>
           </div>
+          <div class="sugar-line">
+            <span>Azúcar:</span>
+            <div class="sugar-track"><div id="sugar-fill" class="sugar-fill"></div></div>
+            <strong id="hud-sugar">0%</strong>
+          </div>
           <div class="choco-row">
             <div id="hud-choco" class="choco-line">🍫 Choco: <strong>5/5</strong></div>
             <button id="btn-use-choco" type="button" class="btn-choco pointer-auto" title="Consumir o agarrar chocolates (F / R)">💨 Calada [F]</button>
@@ -301,7 +306,7 @@
       <!-- 5. PANTALLA DE GAME OVER -->
       <section id="screen-gameover" class="overlay-screen hidden">
         <div class="end-box gameover">
-          <h2 class="gameover-title">SIN CHOCOLATE</h2>
+          <h2 id="gameover-title" class="gameover-title">SIN CHOCOLATE</h2>
           <p id="gameover-reason" class="gameover-reason">¡Rat se llevó tu chocolate!</p>
           <p id="gameover-time" class="gameover-time">Hora alcanzada: 3:00 AM</p>
           <div class="end-actions">
@@ -336,11 +341,11 @@
   </div>
 
   <!-- Carga modular Three.js + logica principal -->
-  <script src="audio.js?v=31"></script>
-  <script src="ai.js?v=31"></script>
-  <script src="engine.js?v=31"></script>
+  <script src="audio.js?v=32"></script>
+  <script src="ai.js?v=32"></script>
+  <script src="engine.js?v=32"></script>
   <script type="module">
-    import { Renderer3D } from './camera3d.js?v=31';
+    import { Renderer3D } from './camera3d.js?v=32';
     window.FNAF = window.FNAF || {};
     window.FNAF.Renderer = Renderer3D;
     if (document.readyState === 'loading') {

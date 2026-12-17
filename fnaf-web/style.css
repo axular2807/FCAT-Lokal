@@ -617,6 +617,44 @@ body {
   background: #eb3636;
 }
 
+.sugar-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 13px;
+  color: #f0d7e3;
+}
+
+.sugar-track {
+  width: 112px;
+  height: 11px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  overflow: hidden;
+}
+
+.sugar-fill {
+  width: 0%;
+  height: 100%;
+  background: #5ecbff;
+  transition: width 0.14s ease-out, background-color 0.2s ease;
+}
+
+.sugar-fill.warn {
+  background: #f5a623;
+}
+
+.sugar-fill.crit {
+  background: #ff2b55;
+  animation: sugarPulse 0.45s ease-in-out infinite alternate;
+}
+
+@keyframes sugarPulse {
+  from { filter: brightness(0.95); }
+  to { filter: brightness(1.35); }
+}
+
 .choco-row {
   display: flex;
   align-items: center;
@@ -1261,6 +1299,7 @@ body {
   .power-line,
   .usage-line,
   .awake-line,
+  .sugar-line,
   .choco-line {
     font-size: 10.5px;
   }
@@ -1280,6 +1319,16 @@ body {
   }
 
   .awake-track {
+    width: 68px;
+    height: 8px;
+  }
+
+  .sugar-line {
+    margin-top: 3px;
+    gap: 5px;
+  }
+
+  .sugar-track {
     width: 68px;
     height: 8px;
   }

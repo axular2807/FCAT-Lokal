@@ -18,6 +18,8 @@
   var CHOCO_MAX = 5;
   var RESTOCK_DURATION = 2.8;
   var CHOCO_EFFECT_DURATION = 6.5;
+  var SUGAR_PER_PUFF = 28;
+  var SUGAR_DECAY_PER_SEC = 1.35;
 
   function GameEngine() {
     this.canvas = document.getElementById('game-canvas');
@@ -55,8 +57,10 @@
     this.currentCam = 'CAM 1A';
     this.camDisrupted = false;
 
-    // Sistema de vigilia (sueno) y 5 chocolates con reposicion
+    // Sistema de vigilia (sueno), azucar y 5 chocolates con reposicion
     this.awake = 100.0;
+    this.sugar = 0;
+    this.sugarOverdose = false;
     this.chocoStock = CHOCO_MAX;
     this.smokeAnim = 0;
     this.chocoEffectTimer = 0;
@@ -178,6 +182,8 @@
       usageBars: document.getElementById('usage-bars'),
       awakeFill: document.getElementById('awake-fill'),
       hudAwake: document.getElementById('hud-awake'),
+      sugarFill: document.getElementById('sugar-fill'),
+      hudSugar: document.getElementById('hud-sugar'),
       hudChoco: document.getElementById('hud-choco'),
       btnUseChoco: document.getElementById('btn-use-choco'),
       btnMonitorToggle: document.getElementById('btn-monitor-toggle'),
@@ -195,6 +201,7 @@
       btnNextNight: document.getElementById('btn-next-night'),
       btnWinMenu: document.getElementById('btn-win-menu'),
 
+      gameoverTitle: document.getElementById('gameover-title'),
       gameoverReason: document.getElementById('gameover-reason'),
       gameoverTime: document.getElementById('gameover-time'),
       btnRetryNight: document.getElementById('btn-retry-night'),
@@ -876,6 +883,8 @@
     this.restocking = false;
     this.restockTimer = 0;
     this.fellAsleep = false;
+    this.sugar = 0;
+    this.sugarOverdose = false;
     if (typeof this.renderer.resetSmoke === 'function') {
       this.renderer.resetSmoke();
     } else {
@@ -913,9 +922,24 @@
     this.smokeAnim = 1.8;
     this.chocoEffectTimer = CHOCO_EFFECT_DURATION;
     this.awake = Math.min(100, this.awake + 42);
+    this.sugar = Math.min(100, this.sugar + SUGAR_PER_PUFF);
     this.audio.playSmokePuff();
     this.renderer.spawnSmokeBurst(26);
+    if (this.sugar >= 100) {
+      this._triggerSugarOverdose();
+      return;
+    }
     this._updateHUD();
+  };
+
+  GameEngine.prototype._triggerSugarOverdose = function () {
+    this.sugarOverdose = true;
+    this.audio.stopAllLoops();
+    this.audio.playSugarCrash();
+    this.monitorOpen = false;
+    this.leftLightOn = false;
+    this.rightLightOn = false;
+    this._triggerGameOver();
   };
 
   GameEngine.prototype._startChocoRestock = function () {
@@ -1132,9 +1156,15 @@
     var attacker = names[this.jumpscareBy] || 'un animatrónico';
     var hourText = this.currentHour === 0 ? '12:00 AM' : this.currentHour + ':00 AM';
 
-    this.dom.gameoverReason.textContent = this.fellAsleep
-      ? '¡Te quedaste dormido y ' + attacker + ' se llevó el chocolate!'
-      : '¡' + attacker + ' se llevó tu chocolate!';
+    if (this.sugarOverdose) {
+      if (this.dom.gameoverTitle) this.dom.gameoverTitle.textContent = 'SUBIDÓN DE AZÚCAR';
+      this.dom.gameoverReason.textContent = '¡Consumiste demasiado chocolate y te mató el azúcar!';
+    } else {
+      if (this.dom.gameoverTitle) this.dom.gameoverTitle.textContent = 'SIN CHOCOLATE';
+      this.dom.gameoverReason.textContent = this.fellAsleep
+        ? '¡Te quedaste dormido y ' + attacker + ' se llevó el chocolate!'
+        : '¡' + attacker + ' se llevó tu chocolate!';
+    }
     this.dom.gameoverTime.textContent = 'Hora alcanzada: ' + hourText;
     this._setState(STATES.GAME_OVER);
   };
@@ -1282,13 +1312,14 @@
       return;
     }
 
-    // 4B. DRENAJE DE VIGILIA (si llega a 0% te duermes y Rat se lleva el chocolate)
+    // 4B. DRENAJE DE VIGILIA (si llega a 0% te duermes) Y REDUCCION DE AZUCAR
     this.awake = Math.max(0, this.awake - 1.55 * scaledDt);
     if (this.awake <= 0) {
       this.fellAsleep = true;
       this._triggerJumpscare('freddy');
       return;
     }
+    this.sugar = Math.max(0, this.sugar - SUGAR_DECAY_PER_SEC * scaledDt);
 
     // 5. ACTUALIZACION DE IA
     var aiResult = this.ai.update(scaledDt, this._buildGameStateSnapshot());
@@ -1348,6 +1379,15 @@
       this.dom.awakeFill.className = 'awake-fill';
       if (this.awake < 25) this.dom.awakeFill.classList.add('crit');
       else if (this.awake < 55) this.dom.awakeFill.classList.add('warn');
+    }
+
+    if (this.dom.hudSugar && this.dom.sugarFill) {
+      var sugarPct = Math.round(this.sugar);
+      this.dom.hudSugar.textContent = sugarPct + '%';
+      this.dom.sugarFill.style.width = Math.max(0, Math.min(100, this.sugar)) + '%';
+      this.dom.sugarFill.className = 'sugar-fill';
+      if (this.sugar >= 80) this.dom.sugarFill.classList.add('crit');
+      else if (this.sugar >= 55) this.dom.sugarFill.classList.add('warn');
     }
 
     if (this.dom.hudChoco) {
@@ -1477,6 +1517,7 @@
           currentCam: this.currentCam,
           camDisrupted: this.camDisrupted,
           awake: this.awake,
+          sugar: this.sugar,
           chocoEffect: chocoEffect,
           chocoBurst: chocoBurst
         },
@@ -1525,6 +1566,7 @@
         chicaAtDoor: this.ai.chica.location === 'RIGHT_DOOR',
         goldenFreddyInOffice: this.ai.goldenFreddy.inOffice,
         awake: this.awake,
+        sugar: this.sugar,
         smokeAnim: this.smokeAnim,
         chocoEffect: chocoEffect,
         chocoBurst: chocoBurst,
