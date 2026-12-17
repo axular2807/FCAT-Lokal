@@ -257,11 +257,13 @@ export class Renderer3D {
     this.menuHemi = new THREE.HemisphereLight(0x4b5c82, 0x11131a, 0.95);
     this.menuLight = new THREE.PointLight(0x6bdcff, 4.8, 10);
     this.menuLight.position.set(0.3, 2.2, 0.8);
-    this.menuScene.add(this.menuHemi, this.menuLight);
+    this.menuRimLight = new THREE.PointLight(0xff3848, 2.2, 6);
+    this.menuRimLight.position.set(1.25, 1.85, -0.95);
+    this.menuScene.add(this.menuHemi, this.menuLight, this.menuRimLight);
 
     this.menuFreddy = createCharacterModel('freddy');
-    this.menuFreddy.position.set(0.62, -0.08, -0.45);
-    this.menuFreddy.rotation.y = -0.32;
+    this.menuFreddy.position.set(0.68, -0.10, -0.30);
+    this.menuFreddy.rotation.y = -0.36;
     this.menuScene.add(this.menuFreddy);
 
     // Escena victoria con particulas doradas 3D
@@ -541,7 +543,7 @@ export class Renderer3D {
   renderMenuBackground(time) {
     const darkFlicker = Math.sin(time * 2.3) > 0.85;
     this.menuLight.intensity = darkFlicker ? 1.2 : 4.8;
-    this.menuFreddy.position.x = 0.62 + (Math.sin(time * 3.1) > 0.94 ? (Math.random() - 0.5) * 0.05 : 0);
+    this.menuFreddy.position.x = 0.68 + (Math.sin(time * 3.1) > 0.94 ? (Math.random() - 0.5) * 0.05 : 0);
     updateCharacterPose(this.menuFreddy, 'freddy', 'idle', time, 0.8 + Math.sin(time * 5) * 0.2);
 
     this._renderWithPost(this.menuScene, this.menuCam, {

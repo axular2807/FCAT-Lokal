@@ -10,10 +10,10 @@
   <meta name="apple-mobile-web-app-title" content="Lokal Andoni">
   <meta name="format-detection" content="telephone=no">
   <title>5 Noches en Lokal Andoni</title>
-  <link rel="manifest" href="manifest.json?v=29">
+  <link rel="manifest" href="manifest.json?v=31">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=29">
+  <link rel="stylesheet" href="style.css?v=31">
   <script type="importmap">
     {
       "imports": {
@@ -32,92 +32,103 @@
 
       <!-- 1. PANTALLA DE MENU PRINCIPAL -->
       <section id="screen-menu" class="overlay-screen">
-        <div class="menu-layout">
-          <div class="menu-left">
-            <p class="menu-kicker">LOKAL FAT · TURNO DE MADRUGADA</p>
+        <div class="menu-shell">
+          <div class="menu-brand">
+            <span class="menu-kicker">LOKAL FAT · 12:00 AM — 6:00 AM</span>
             <h1 class="menu-title">5 NOCHES EN<br><span>LOKAL ANDONI</span></h1>
-            <p class="menu-desc">Tu trabajo es custodiar la reserva de chocolate en la oficina de 12:00 AM a 6:00 AM. Los yonkis vienen a por él: administra la luz del lokal, las puertas y las cámaras.</p>
+            <p class="menu-desc">Custodia el chocolate hasta las 6:00 AM.</p>
+          </div>
 
-            <div class="night-selector">
-              <div class="section-label">SELECCIONAR NOCHE</div>
-              <div id="night-buttons" class="night-btn-grid">
-                <button type="button" class="night-btn active" data-night="1">Noche 1</button>
-                <button type="button" class="night-btn" data-night="2">Noche 2</button>
-                <button type="button" class="night-btn" data-night="3">Noche 3</button>
-                <button type="button" class="night-btn" data-night="4">Noche 4</button>
-                <button type="button" class="night-btn" data-night="5">Noche 5</button>
-                <button type="button" class="night-btn" data-night="custom">Personalizada</button>
-              </div>
-              <div id="unlocked-info" class="unlocked-info">Progreso desbloqueado: Noche 1</div>
+          <div class="night-selector">
+            <div class="section-label">SELECCIONAR NOCHE</div>
+            <div id="night-buttons" class="night-btn-grid">
+              <button type="button" class="night-btn active" data-night="1">Noche 1</button>
+              <button type="button" class="night-btn" data-night="2">Noche 2</button>
+              <button type="button" class="night-btn" data-night="3">Noche 3</button>
+              <button type="button" class="night-btn" data-night="4">Noche 4</button>
+              <button type="button" class="night-btn" data-night="5">Noche 5</button>
+              <button type="button" class="night-btn" data-night="custom">Personalizada</button>
             </div>
+            <div id="unlocked-info" class="unlocked-info">Progreso desbloqueado: Noche 1 / 5</div>
+          </div>
 
-            <div class="menu-actions">
-              <button id="btn-start-game" type="button" class="btn-primary">COMENZAR TURNO</button>
+          <div class="menu-actions">
+            <button id="btn-start-game" type="button" class="btn-primary btn-hero">▶ COMENZAR TURNO</button>
+            <div class="menu-actions-secondary">
               <button id="btn-show-models" type="button" class="btn-secondary">MODELOS</button>
-              <button id="btn-menu-mute" type="button" class="btn-secondary">Sonido: ACTIVADO</button>
-              <button id="btn-install-app" type="button" class="btn-secondary hidden">📲 INSTALAR APP</button>
-            </div>
-
-            <div class="controls-hint">
-              <strong>Controles:</strong> Ratón/tocar bordes o <code>←</code>/<code>→</code> para mirar · Clic o <code>Q</code>/<code>A</code> (Izq) · <code>E</code>/<code>D</code> (Der) · <code>F</code> Calada · <code>R</code> Reponer · <code>Espacio</code> Monitor
+              <button id="btn-open-config" type="button" class="btn-secondary">⚙ IA / AJUSTES</button>
+              <button id="btn-menu-mute" type="button" class="btn-secondary">🔊 Sonido</button>
+              <button id="btn-install-app" type="button" class="btn-secondary hidden">📲 Instalar</button>
             </div>
           </div>
 
-          <div class="menu-right">
-            <div class="config-card">
-              <div class="section-label">DIFICULTAD DE IA (0 - 20)</div>
-
-              <div class="ai-slider-row">
-                <label for="ai-bonnie">Andonicat (Izq) <span id="val-bonnie" class="ai-val">3</span></label>
-                <input id="ai-bonnie" type="range" min="0" max="20" value="3">
-              </div>
-
-              <div class="ai-slider-row">
-                <label for="ai-chica">Joel (Der) <span id="val-chica" class="ai-val">2</span></label>
-                <input id="ai-chica" type="range" min="0" max="20" value="2">
-              </div>
-
-              <div class="ai-slider-row">
-                <label for="ai-foxy">Navajitas (Rincón VIP) <span id="val-foxy" class="ai-val">1</span></label>
-                <input id="ai-foxy" type="range" min="0" max="20" value="1">
-              </div>
-
-              <div class="ai-slider-row">
-                <label for="ai-freddy">Rat (Sigilo) <span id="val-freddy" class="ai-val">0</span></label>
-                <input id="ai-freddy" type="range" min="0" max="20" value="0">
-              </div>
-
-              <div class="ai-slider-row">
-                <label for="ai-golden">Axular (Esq. Nevera) <span id="val-golden" class="ai-val">1</span></label>
-                <input id="ai-golden" type="range" min="0" max="20" value="1">
-              </div>
-
-              <div class="preset-quick-row">
-                <button type="button" class="btn-mini" data-preset="0,0,0,0,0">Calma (0)</button>
-                <button type="button" class="btn-mini" data-preset="10,10,10,10,10">Difícil (10)</button>
-                <button type="button" class="btn-mini danger" data-preset="20,20,20,20,20">Modo 5/20</button>
-              </div>
-
-              <hr class="divider">
-
-              <div class="test-options">
-                <div class="section-label">OPCIONES DE PRUEBA</div>
-                <div class="option-row">
-                  <label for="select-timescale">Duración de la noche:</label>
-                  <select id="select-timescale">
-                    <option value="1" selected>Estándar: 6 min (60s/hora)</option>
-                    <option value="4">Rápida (Pruebas): 1.5 min (15s/hora)</option>
-                  </select>
-                </div>
-                <label class="checkbox-row">
-                  <input id="chk-radar" type="checkbox">
-                  <span>Mostrar radar IA en el minimapa (Pruebas)</span>
-                </label>
-              </div>
-            </div>
+          <div class="controls-hint">
+            <code>←</code>/<code>→</code> Mirar · <code>Q</code>/<code>A</code> Izq · <code>E</code>/<code>D</code> Der · <code>F</code> Calada · <code>R</code> Reponer · <code>Espacio</code> Monitor
           </div>
         </div>
       </section>
+
+      <!-- 1A. MODAL DE CONFIGURACION IA Y PRUEBAS -->
+      <div id="config-modal" class="config-modal hidden">
+        <div class="config-card">
+          <div class="config-modal-header">
+            <div class="section-label">PERSONALIZAR IA (0 - 20)</div>
+            <button id="btn-close-config" type="button" class="btn-icon-close" title="Cerrar">✕</button>
+          </div>
+
+          <div class="ai-slider-row">
+            <label for="ai-bonnie">Andonicat (Izq) <span id="val-bonnie" class="ai-val">3</span></label>
+            <input id="ai-bonnie" type="range" min="0" max="20" value="3">
+          </div>
+
+          <div class="ai-slider-row">
+            <label for="ai-chica">Joel (Der) <span id="val-chica" class="ai-val">2</span></label>
+            <input id="ai-chica" type="range" min="0" max="20" value="2">
+          </div>
+
+          <div class="ai-slider-row">
+            <label for="ai-foxy">Navajitas (Rincón VIP) <span id="val-foxy" class="ai-val">1</span></label>
+            <input id="ai-foxy" type="range" min="0" max="20" value="1">
+          </div>
+
+          <div class="ai-slider-row">
+            <label for="ai-freddy">Rat (Sigilo) <span id="val-freddy" class="ai-val">0</span></label>
+            <input id="ai-freddy" type="range" min="0" max="20" value="0">
+          </div>
+
+          <div class="ai-slider-row">
+            <label for="ai-golden">Axular (Esq. Nevera) <span id="val-golden" class="ai-val">1</span></label>
+            <input id="ai-golden" type="range" min="0" max="20" value="1">
+          </div>
+
+          <div class="preset-quick-row">
+            <button type="button" class="btn-mini" data-preset="0,0,0,0,0">Calma (0)</button>
+            <button type="button" class="btn-mini" data-preset="10,10,10,10,10">Difícil (10)</button>
+            <button type="button" class="btn-mini danger" data-preset="20,20,20,20,20">Modo 5/20</button>
+          </div>
+
+          <hr class="divider">
+
+          <div class="test-options">
+            <div class="section-label">OPCIONES DE PRUEBA</div>
+            <div class="option-row">
+              <label for="select-timescale">Duración de la noche:</label>
+              <select id="select-timescale">
+                <option value="1" selected>Estándar: 6 min (60s/hora)</option>
+                <option value="4">Rápida (Pruebas): 1.5 min (15s/hora)</option>
+              </select>
+            </div>
+            <label class="checkbox-row">
+              <input id="chk-radar" type="checkbox">
+              <span>Mostrar radar IA en el minimapa (Pruebas)</span>
+            </label>
+          </div>
+
+          <div class="config-modal-actions">
+            <button id="btn-config-play" type="button" class="btn-primary btn-compact">▶ JUGAR CON ESTA CONFIG</button>
+          </div>
+        </div>
+      </div>
 
       <!-- 1B. GALERIA DE MODELOS -->
       <section id="screen-models" class="overlay-screen hidden">
@@ -139,7 +150,7 @@
               <div class="model-info">
                 <div class="model-name">ANDONICAT</div>
                 <div class="model-tag">Pasillo Baños (Izq)</div>
-                <p class="model-desc">Delgadito, rubio y pálido en chándal con capucha. Viene por el pasillo de los baños a por el chocolate.</p>
+                <p class="model-desc">Rubio ceniza despeinado con piercing y sudadera Nike gris. Viene por el pasillo de los baños a por el chocolate.</p>
               </div>
             </article>
 
@@ -148,7 +159,7 @@
               <div class="model-info">
                 <div class="model-name">JOEL</div>
                 <div class="model-tag">Pasillo Entrada (Der)</div>
-                <p class="model-desc">Sin barba, pelo oscuro corto y Nike Tech gris. Se acerca por la entrada del lokal a por el chocolate.</p>
+                <p class="model-desc">Pelo corto ondulado, camiseta negra estampada y papada. Se acerca por la entrada del lokal a por el chocolate.</p>
               </div>
             </article>
 
@@ -157,7 +168,7 @@
               <div class="model-info">
                 <div class="model-name">NAVAJITAS</div>
                 <div class="model-tag">CAM 1C · Rincón VIP</div>
-                <p class="model-desc">Chico alto de rizos haciéndose el guapo. Si no vigilas el Rincón VIP, correrá a por el chocolate.</p>
+                <p class="model-desc">Pelo rizado brócoli, camiseta negra, cruz de diamantes, pulsera y anillos. Vigila el Rincón VIP o correrá a por el chocolate.</p>
               </div>
             </article>
 
@@ -325,11 +336,11 @@
   </div>
 
   <!-- Carga modular Three.js + logica principal -->
-  <script src="audio.js?v=29"></script>
-  <script src="ai.js?v=29"></script>
-  <script src="engine.js?v=29"></script>
+  <script src="audio.js?v=31"></script>
+  <script src="ai.js?v=31"></script>
+  <script src="engine.js?v=31"></script>
   <script type="module">
-    import { Renderer3D } from './camera3d.js?v=29';
+    import { Renderer3D } from './camera3d.js?v=31';
     window.FNAF = window.FNAF || {};
     window.FNAF.Renderer = Renderer3D;
     if (document.readyState === 'loading') {

@@ -139,6 +139,10 @@
       unlockedInfo: document.getElementById('unlocked-info'),
       btnStart: document.getElementById('btn-start-game'),
       btnShowModels: document.getElementById('btn-show-models'),
+      configModal: document.getElementById('config-modal'),
+      btnOpenConfig: document.getElementById('btn-open-config'),
+      btnCloseConfig: document.getElementById('btn-close-config'),
+      btnConfigPlay: document.getElementById('btn-config-play'),
       btnCloseModels: document.getElementById('btn-close-models'),
       btnGalleryLighting: document.getElementById('btn-gallery-lighting'),
       btnInstallApp: document.getElementById('btn-install-app'),
@@ -219,6 +223,9 @@
         if (val === 'custom') {
           self.isCustomNight = true;
           self.selectedNight = 5;
+          if (self.dom.configModal) {
+            self.dom.configModal.classList.remove('hidden');
+          }
         } else {
           var nightNum = parseInt(val, 10);
           if (nightNum > self.unlockedNight) {
@@ -284,6 +291,32 @@
     this.dom.btnShowModels.addEventListener('click', function () {
       self._setGalleryOpen(true);
     });
+
+    if (this.dom.btnOpenConfig && this.dom.configModal) {
+      this.dom.btnOpenConfig.addEventListener('click', function () {
+        self.dom.configModal.classList.remove('hidden');
+      });
+    }
+    if (this.dom.btnCloseConfig && this.dom.configModal) {
+      this.dom.btnCloseConfig.addEventListener('click', function () {
+        self.dom.configModal.classList.add('hidden');
+      });
+      this.dom.configModal.addEventListener('click', function (e) {
+        if (e.target === self.dom.configModal) {
+          self.dom.configModal.classList.add('hidden');
+        }
+      });
+    }
+    if (this.dom.btnConfigPlay && this.dom.configModal) {
+      this.dom.btnConfigPlay.addEventListener('click', function () {
+        self.dom.configModal.classList.add('hidden');
+        self.audio.init();
+        if (self._isTouchDevice() && !self.userExitedFullscreen) {
+          self._enterFullscreen();
+        }
+        self._startNight();
+      });
+    }
 
     this.dom.btnCloseModels.addEventListener('click', function () {
       self._setGalleryOpen(false);
@@ -774,7 +807,7 @@
 
   GameEngine.prototype._updateMuteButtons = function () {
     var muted = this.audio.isMuted();
-    this.dom.btnMenuMute.textContent = muted ? 'Sonido: SILENCIADO' : 'Sonido: ACTIVADO';
+    this.dom.btnMenuMute.textContent = muted ? '🔇 Sin sonido' : '🔊 Sonido';
     this.dom.btnHudMute.textContent = muted ? '🔇 Silencio' : '🔊 Audio';
   };
 
@@ -783,6 +816,9 @@
     if (newState !== STATES.MENU) {
       this.galleryOpen = false;
       this.dom.screenModels.classList.add('hidden');
+      if (this.dom.configModal) {
+        this.dom.configModal.classList.add('hidden');
+      }
     }
 
     this.dom.screenMenu.classList.toggle('hidden', newState !== STATES.MENU || this.galleryOpen);
