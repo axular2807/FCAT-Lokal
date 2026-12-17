@@ -383,15 +383,32 @@ export function createCharacterModel(id) {
     }
   } else if (isFreddy) {
     eyeColor = 0x36e8ff;
-    // Barba y bigote oscuro
-    const beardMat = new THREE.MeshStandardMaterial({ color: 0x1d1612, roughness: 0.92 });
-    const jawBeard = new THREE.Mesh(new THREE.BoxGeometry(0.335, 0.145, 0.25), beardMat);
-    jawBeard.position.set(0, -0.105, 0.045);
+    // Barba recortada dejando piel visible en pomulos y bigote marcado en relieve
+    const beardMat = new THREE.MeshStandardMaterial({ color: 0x1a1310, roughness: 0.92 });
+    const jawBeard = new THREE.Mesh(new THREE.BoxGeometry(0.285, 0.072, 0.23), beardMat);
+    jawBeard.position.set(0, -0.145, 0.045);
     headGroup.add(jawBeard);
 
-    const mustache = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.032, 0.035), beardMat);
-    mustache.position.set(0, -0.056, 0.155);
-    headGroup.add(mustache);
+    const chinGoatee = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.058, 0.04), beardMat);
+    chinGoatee.position.set(0, -0.132, 0.148);
+    headGroup.add(chinGoatee);
+
+    for (const side of [-1, 1]) {
+      const sideJaw = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.10, 0.14), beardMat);
+      sideJaw.position.set(side * 0.152, -0.105, -0.01);
+      headGroup.add(sideJaw);
+    }
+
+    const mustacheCenter = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.028, 0.042), beardMat);
+    mustacheCenter.position.set(0, -0.046, 0.164);
+    headGroup.add(mustacheCenter);
+
+    for (const side of [-1, 1]) {
+      const wing = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.030, 0.042), beardMat);
+      wing.position.set(side * 0.044, -0.054, 0.162);
+      wing.rotation.z = -side * 0.26;
+      headGroup.add(wing);
+    }
 
     // Gorra estampada de leopardo (amarilla/marron)
     const leoMat = new THREE.MeshStandardMaterial({ map: getLeopardTex(), roughness: 0.75 });
