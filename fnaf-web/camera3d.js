@@ -15,7 +15,11 @@ const VERTEX_SHADER = `
 `;
 
 const FRAGMENT_SHADER = `
-  precision mediump float;
+  #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+  #else
+    precision mediump float;
+  #endif
   uniform sampler2D tDiffuse;
   uniform float uTime;
   uniform float uCctvMode;
@@ -546,7 +550,7 @@ export class Renderer3D {
   }
 
   _renderWithPost(scene, cam, opts) {
-    this.postMat.uniforms.uTime.value = opts.time || 0;
+    this.postMat.uniforms.uTime.value = (opts.time || 0) % 60.0;
     this.postMat.uniforms.uCctvMode.value = opts.cctv ? 1.0 : 0.0;
     this.postMat.uniforms.uStaticAmount.value = opts.staticAmount !== undefined ? opts.staticAmount : 0.03;
     this.postMat.uniforms.uDisrupted.value = opts.disrupted ? 1.0 : 0.0;
@@ -559,7 +563,6 @@ export class Renderer3D {
 
     this.renderer.setScissorTest(false);
     this.renderer.setRenderTarget(this.renderTarget);
-    this.renderer.setViewport(0, 0, this.rtWidth, this.rtHeight);
     this.renderer.clear();
     this.renderer.render(scene, cam);
 
@@ -585,17 +588,31 @@ export class Renderer3D {
     };
   }
 
-  raycastOffice(clientX, clientY) {
+  raycastOffice(clientX, clientY, isTouch = false) {
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
     const normX = (clientX - rect.left) / rect.width;
     const normY = (clientY - rect.top) / rect.height;
-    return this.raycastOfficeNormalized(normX, normY);
+    const directHit = this.raycastOfficeNormalized(normX, normY);
+    if (directHit || !isTouch) return directHit;
+
+    // En pantalla tactil probamos un pequeno radio alrededor del dedo para facilitar la pulsacion
+    const offsets = [
+      [18, 0], [-18, 0], [0, 18], [0, -18],
+      [13, 13], [-13, 13], [13, -13], [-13, -13]
+    ];
+    for (let i = 0; i < offsets.length; i++) {
+      const ox = (clientX + offsets[i][0] - rect.left) / rect.width;
+      const oy = (clientY + offsets[i][1] - rect.top) / rect.height;
+      const hit = this.raycastOfficeNormalized(ox, oy);
+      if (hit) return hit;
+    }
+    return null;
   }
 
   raycastOfficeNormalized(normX, normY) {
     this.ndcMouse.set(normX * 2 - 1, -(normY * 2 - 1));
-    this.playerCam.updateMatrixWorld();
+    this.playerCam.updateMatrixWorld(true);
     this.raycaster.setFromCamera(this.ndcMouse, this.playerCam);
     const hits = this.raycaster.intersectObjects(this.world.interactables, false);
     if (hits.length > 0 && hits[0].object && hits[0].object.userData) {
@@ -876,8 +893,14 @@ export class Renderer3D {
     this.renderer.setViewport(0, 0, LOGICAL_W, LOGICAL_H);
 
     const pr = this.renderer.getPixelRatio();
+    const vpY = Math.floor((LOGICAL_H - h) * pr);
+    const srcW = Math.min(this.canvas.width, Math.max(0, Math.floor(w * pr)));
+    const srcH = Math.min(this.canvas.height, Math.max(0, Math.floor(h * pr)));
+    const srcY = Math.max(0, this.canvas.height - vpY - srcH);
     pCtx.clearRect(0, 0, w, h);
-    pCtx.drawImage(this.canvas, 0, 0, w * pr, h * pr, 0, 0, w, h);
+    if (srcW > 0 && srcH > 0) {
+      pCtx.drawImage(this.canvas, 0, srcY, srcW, srcH, 0, 0, w, h);
+    }
   }
 }
 

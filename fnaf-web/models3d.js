@@ -270,6 +270,43 @@ function getPrisonerTex() {
   });
 }
 
+function getUkDrillPufferTex() {
+  return makeCanvasTexture('skin_uk_drill_puffer', 256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#14171f';
+    ctx.fillRect(0, 0, w, h);
+    // Franjas horizontales acolchadas estilo puffer brillante UK Drill
+    for (let y = 0; y < h; y += 44) {
+      const grad = ctx.createLinearGradient(0, y, 0, y + 42);
+      grad.addColorStop(0, '#0b0d12');
+      grad.addColorStop(0.35, '#252a38');
+      grad.addColorStop(0.75, '#191d27');
+      grad.addColorStop(1, '#090b0f');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, y, w, 41);
+      ctx.fillStyle = '#06070a';
+      ctx.fillRect(0, y + 41, w, 3);
+    }
+    // Cremallera central plateada + bolsillos diagonales
+    ctx.fillStyle = '#9aa4b6';
+    ctx.fillRect(w * 0.5 - 3, 0, 6, h);
+    ctx.strokeStyle = '#8b95a8';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(42, 146);
+    ctx.lineTo(58, 206);
+    ctx.moveTo(w - 42, 146);
+    ctx.lineTo(w - 58, 206);
+    ctx.stroke();
+    // Parche minimalista en el pecho izquierdo
+    ctx.fillStyle = '#e8edf5';
+    ctx.fillRect(164, 54, 42, 20);
+    ctx.fillStyle = '#11141c';
+    ctx.font = 'bold 11px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('DRILL', 185, 68);
+  });
+}
+
 function createEyes(headGroup, y, z, sep, colorHex) {
   const socketMat = new THREE.MeshStandardMaterial({
     color: 0x050507,
@@ -479,6 +516,11 @@ export function createCharacterModel(id, skin = 'default') {
     sleeveMat = new THREE.MeshStandardMaterial({ color: 0x1c1b20, roughness: 0.8 });
     pantMat = new THREE.MeshStandardMaterial({ color: 0x1a1c24, roughness: 0.84 });
     shoeColor = 0x22252e;
+  } else if (isNavajitasVape) {
+    torsoMat = new THREE.MeshStandardMaterial({ map: getUkDrillPufferTex(), roughness: 0.34, metalness: 0.22 });
+    sleeveMat = new THREE.MeshStandardMaterial({ color: 0x161922, roughness: 0.36, metalness: 0.22 });
+    pantMat = new THREE.MeshStandardMaterial({ color: 0x111319, roughness: 0.78 });
+    shoeColor = 0x141720;
   } else if (isFoxy) {
     torsoMat = new THREE.MeshStandardMaterial({ color: 0x131418, roughness: 0.78 });
     sleeveMat = new THREE.MeshStandardMaterial({ color: 0x131418, roughness: 0.78 });
@@ -510,8 +552,21 @@ export function createCharacterModel(id, skin = 'default') {
   const hipY = 0.82;
   const legLen = 0.82;
   const useShorts = isSinLlave && !isChismiPrisoner;
-  const leftLeg = addShoeAndLeg(bodyGroup, -0.14, hipY, legLen, pantMat, shoeColor, 0.088, isGolden, useShorts ? skinMat : null);
-  const rightLeg = addShoeAndLeg(bodyGroup, 0.14, hipY, legLen, pantMat, shoeColor, 0.088, isGolden, useShorts ? skinMat : null);
+  const leftLeg = addShoeAndLeg(bodyGroup, -0.14, hipY, legLen, pantMat, shoeColor, 0.088, isGolden || isNavajitasVape, useShorts ? skinMat : null);
+  const rightLeg = addShoeAndLeg(bodyGroup, 0.14, hipY, legLen, pantMat, shoeColor, 0.088, isGolden || isNavajitasVape, useShorts ? skinMat : null);
+
+  if (isNavajitasVape) {
+    // Bolsillos cargo UK Drill en ambos muslos con tira reflectante plateada
+    const cargoPocketMat = new THREE.MeshStandardMaterial({ color: 0x161922, roughness: 0.72 });
+    const reflectMat = new THREE.MeshStandardMaterial({ color: 0xd0d8e6, metalness: 0.75, roughness: 0.25 });
+    for (const [legP, lx] of [[leftLeg, -0.095], [rightLeg, 0.095]]) {
+      const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.18, 0.15), cargoPocketMat);
+      pocket.position.set(lx, -0.28, 0.01);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.022, 0.152), reflectMat);
+      stripe.position.set(lx, -0.21, 0.01);
+      legP.add(pocket, stripe);
+    }
+  }
 
   // Pelvis + Torso
   const pelvis = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.24), pantMat);
@@ -572,13 +627,44 @@ export function createCharacterModel(id, skin = 'default') {
       bodyGroup.add(cord);
     }
   } else if (isFoxy) {
-    // Cintura blanca de pantalon asomando en la cadera
-    const waistTrim = new THREE.Mesh(
-      new THREE.BoxGeometry(0.425, 0.04, 0.25),
-      new THREE.MeshStandardMaterial({ color: 0xdcdad2, roughness: 0.8 })
-    );
-    waistTrim.position.set(0, 0.86, 0);
-    bodyGroup.add(waistTrim);
+    if (isNavajitasVape) {
+      // Estilo UK Drill: cuello alto acolchado de puffer, capucha negra atras y bolso cruzado (crossbody)
+      const pufferMat = new THREE.MeshStandardMaterial({ color: 0x181c26, roughness: 0.35, metalness: 0.22 });
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.138, 0.11, 14), pufferMat);
+      collar.position.set(0, 1.445, 0.005);
+      const backHood = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.16, 0.22), pufferMat);
+      backHood.position.set(0, 1.44, -0.08);
+      bodyGroup.add(collar, backHood);
+
+      // Correa diagonal y bolso cruzado en el pecho estilo UK Drill
+      const bagStrapMat = new THREE.MeshStandardMaterial({ color: 0x0b0c10, roughness: 0.6 });
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.68, 0.275), bagStrapMat);
+      strap.position.set(0, 1.16, 0);
+      strap.rotation.z = 0.62;
+      bodyGroup.add(strap);
+
+      const slingBag = new THREE.Mesh(
+        new THREE.BoxGeometry(0.16, 0.20, 0.075),
+        new THREE.MeshStandardMaterial({ color: 0x101218, roughness: 0.48, metalness: 0.18 })
+      );
+      slingBag.position.set(-0.11, 1.04, 0.15);
+      slingBag.rotation.z = 0.12;
+      const bagBuckle = new THREE.Mesh(
+        new THREE.BoxGeometry(0.06, 0.025, 0.080),
+        new THREE.MeshStandardMaterial({ color: 0xc8d0de, metalness: 0.88, roughness: 0.22 })
+      );
+      bagBuckle.position.set(-0.11, 1.08, 0.155);
+      bagBuckle.rotation.z = 0.12;
+      bodyGroup.add(slingBag, bagBuckle);
+    } else {
+      // Cintura blanca de pantalon asomando en la cadera
+      const waistTrim = new THREE.Mesh(
+        new THREE.BoxGeometry(0.425, 0.04, 0.25),
+        new THREE.MeshStandardMaterial({ color: 0xdcdad2, roughness: 0.8 })
+      );
+      waistTrim.position.set(0, 0.86, 0);
+      bodyGroup.add(waistTrim);
+    }
 
     // Chain cubana dorada con diamantes + cruz de diamantes en el pecho
     const goldMat = new THREE.MeshStandardMaterial({ color: 0xdfb84c, metalness: 0.88, roughness: 0.2 });
@@ -590,25 +676,26 @@ export function createCharacterModel(id, skin = 'default') {
       roughness: 0.08
     });
 
+    const chainZ = isNavajitasVape ? 0.162 : 0.142;
     const chain = new THREE.Mesh(
       new THREE.TorusGeometry(0.115, 0.014, 10, 24, Math.PI),
       goldMat
     );
-    chain.position.set(0, 1.37, 0.142);
+    chain.position.set(0, 1.37, chainZ);
     chain.rotation.z = Math.PI;
     bodyGroup.add(chain);
 
     for (let d = 0; d < 13; d++) {
       const ang = Math.PI + (d / 12) * Math.PI;
       const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.014, 0), diamondMat);
-      gem.position.set(Math.cos(ang) * 0.115, 1.37 + Math.sin(ang) * 0.115, 0.154);
+      gem.position.set(Math.cos(ang) * 0.115, 1.37 + Math.sin(ang) * 0.115, chainZ + 0.012);
       gem.scale.set(1.0, 1.0, 0.6);
       bodyGroup.add(gem);
     }
 
     // Cruz grande iced-out colgada en el centro
     const crossGroup = new THREE.Group();
-    crossGroup.position.set(0, 1.24, 0.155);
+    crossGroup.position.set(0, 1.24, chainZ + 0.013);
     bodyGroup.add(crossGroup);
 
     const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.115, 0.016), goldMat);
@@ -752,9 +839,21 @@ export function createCharacterModel(id, skin = 'default') {
   }
 
   const shoulderY = 1.39;
-  const shortSleeve = (isChica && !isJoelTech) || isFoxy || (isSinLlave && !isChismiPrisoner);
+  const shortSleeve = (isChica && !isJoelTech) || (isFoxy && !isNavajitasVape) || (isSinLlave && !isChismiPrisoner);
   const leftArm = addArm(bodyGroup, -0.30, shoulderY, 0.58, sleeveMat, handMat, 0.068, shortSleeve);
   const rightArm = addArm(bodyGroup, 0.30, shoulderY, 0.58, sleeveMat, handMat, 0.068, shortSleeve);
+
+  if (isNavajitasVape) {
+    // Anillos acolchados de plumifero UK Drill en ambas mangas
+    const puffSleeveMat = new THREE.MeshStandardMaterial({ color: 0x1a1e29, roughness: 0.35, metalness: 0.22 });
+    for (const armP of [leftArm, rightArm]) {
+      for (const py of [-0.14, -0.31]) {
+        const puffRing = new THREE.Mesh(new THREE.CylinderGeometry(0.080, 0.080, 0.14, 10), puffSleeveMat);
+        puffRing.position.y = py;
+        armP.add(puffRing);
+      }
+    }
+  }
 
   if (isJoelTech) {
     const cuffMat = new THREE.MeshStandardMaterial({ color: 0x181a20, roughness: 0.78 });
@@ -781,26 +880,45 @@ export function createCharacterModel(id, skin = 'default') {
     }
 
     if (isNavajitasVape) {
-      // Vapeador pod moderno en mano derecha con LED azul cian brillante
+      // Vapeador box/pod llamativo bien visible en la mano derecha + boquilla + LED cian + vapor blanco
+      const vapeGroup = new THREE.Group();
+      vapeGroup.position.set(0.02, -0.53, 0.055);
+      vapeGroup.rotation.x = 0.88;
+      rightArm.add(vapeGroup);
+
       const vapeBody = new THREE.Mesh(
-        new THREE.BoxGeometry(0.028, 0.105, 0.018),
-        new THREE.MeshStandardMaterial({ color: 0x1a1e28, metalness: 0.75, roughness: 0.25 })
+        new THREE.BoxGeometry(0.052, 0.145, 0.034),
+        new THREE.MeshStandardMaterial({
+          color: 0x18c4e8,
+          emissive: 0x0a5e78,
+          emissiveIntensity: 0.7,
+          metalness: 0.65,
+          roughness: 0.2
+        })
       );
-      vapeBody.position.set(-0.01, -0.52, 0.058);
-      vapeBody.rotation.x = -0.35;
       const vapeTip = new THREE.Mesh(
-        new THREE.BoxGeometry(0.020, 0.022, 0.014),
-        new THREE.MeshStandardMaterial({ color: 0x0b0c10, roughness: 0.4 })
+        new THREE.BoxGeometry(0.028, 0.045, 0.022),
+        new THREE.MeshStandardMaterial({ color: 0x0e1015, roughness: 0.4 })
       );
-      vapeTip.position.set(-0.01, -0.464, 0.078);
-      vapeTip.rotation.x = -0.35;
+      vapeTip.position.set(0, 0.095, 0);
       const vapeLed = new THREE.Mesh(
-        new THREE.BoxGeometry(0.008, 0.052, 0.020),
-        new THREE.MeshStandardMaterial({ color: 0x8cf6ff, emissive: 0x38f2ff, emissiveIntensity: 2.6 })
+        new THREE.BoxGeometry(0.032, 0.065, 0.038),
+        new THREE.MeshStandardMaterial({ color: 0xb8fbff, emissive: 0x52f2ff, emissiveIntensity: 2.8 })
       );
-      vapeLed.position.set(-0.01, -0.522, 0.059);
-      vapeLed.rotation.x = -0.35;
-      rightArm.add(vapeBody, vapeTip, vapeLed);
+      vapeLed.position.set(0, 0.01, 0);
+      vapeGroup.add(vapeBody, vapeTip, vapeLed);
+
+      const vaporMat = new THREE.MeshBasicMaterial({
+        color: 0xe6f8ff,
+        transparent: true,
+        opacity: 0.38,
+        depthWrite: false
+      });
+      for (const [vx, vy, vr] of [[0, 0.14, 0.024], [0.012, 0.195, 0.032], [-0.008, 0.255, 0.038]]) {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(vr, 8, 8), vaporMat);
+        puff.position.set(vx, vy, 0.005);
+        vapeGroup.add(puff);
+      }
     }
   } else if (isAxularGolden) {
     // Microfono negro/metalico en mano derecha para Golden Freddy
@@ -844,7 +962,7 @@ export function createCharacterModel(id, skin = 'default') {
   }
 
   // Cuello y Cabeza
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.12, 10), isAxularGolden ? handMat : skinMat);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.12, 10), skinMat);
   neck.position.set(0, 1.46, 0);
   bodyGroup.add(neck);
 
@@ -852,10 +970,7 @@ export function createCharacterModel(id, skin = 'default') {
   headGroup.position.set(0, 1.63, 0);
   bodyGroup.add(headGroup);
 
-  const cranium = new THREE.Mesh(
-    isAxularGolden ? new THREE.BoxGeometry(0.36, 0.34, 0.32) : new THREE.BoxGeometry(0.32, 0.34, 0.30),
-    isAxularGolden ? handMat : skinMat
-  );
+  const cranium = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 0.30), skinMat);
   cranium.castShadow = true;
   headGroup.add(cranium);
 
@@ -988,56 +1103,6 @@ export function createCharacterModel(id, skin = 'default') {
       lock.rotation.set(Math.PI + 0.16, 0, rz);
       headGroup.add(lock);
     }
-  } else if (isRatSuit) {
-    eyeColor = 0x36e8ff;
-    // Traje de Rata completo: capucha gris, orejas redondas rosas, hocico con incisivos y 6 bigotes
-    const ratFurMat = new THREE.MeshStandardMaterial({ color: 0x6f6c74, roughness: 0.86 });
-    const ratLightMat = new THREE.MeshStandardMaterial({ color: 0xc2bec6, roughness: 0.84 });
-    const ratPinkMat = new THREE.MeshStandardMaterial({ color: 0xea98a8, roughness: 0.72 });
-
-    const ratHood = new THREE.Mesh(new THREE.BoxGeometry(0.355, 0.155, 0.345), ratFurMat);
-    ratHood.position.set(0, 0.15, -0.004);
-    const ratBack = new THREE.Mesh(new THREE.BoxGeometry(0.345, 0.31, 0.11), ratFurMat);
-    ratBack.position.set(0, 0.0, -0.13);
-    headGroup.add(ratHood, ratBack);
-
-    for (const side of [-1, 1]) {
-      const ratSide = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.28, 0.24), ratFurMat);
-      ratSide.position.set(side * 0.165, 0.0, -0.03);
-      headGroup.add(ratSide);
-
-      const earOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.03, 14), ratFurMat);
-      earOuter.rotation.x = Math.PI / 2;
-      earOuter.position.set(side * 0.195, 0.225, -0.02);
-      const earInner = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.034, 12), ratPinkMat);
-      earInner.rotation.x = Math.PI / 2;
-      earInner.position.set(side * 0.195, 0.225, -0.015);
-      headGroup.add(earOuter, earInner);
-    }
-
-    const snout = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.16, 10), ratLightMat);
-    snout.rotation.x = Math.PI / 2;
-    snout.position.set(0, -0.042, 0.20);
-    const ratNose = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), ratPinkMat);
-    ratNose.position.set(0, -0.035, 0.278);
-    headGroup.add(snout, ratNose);
-
-    const toothMat = new THREE.MeshStandardMaterial({ color: 0xf6f7fa, roughness: 0.4 });
-    for (const side of [-1, 1]) {
-      const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.038, 0.012), toothMat);
-      tooth.position.set(side * 0.014, -0.088, 0.21);
-      headGroup.add(tooth);
-    }
-
-    const whiskerMat = new THREE.MeshStandardMaterial({ color: 0x1e1b22, roughness: 0.8 });
-    for (const side of [-1, 1]) {
-      for (const wy of [-0.025, -0.045, -0.065]) {
-        const wMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.002, 0.18, 5), whiskerMat);
-        wMesh.rotation.z = Math.PI / 2 + side * (wy + 0.045) * 3.0;
-        wMesh.position.set(side * 0.115, wy, 0.21);
-        headGroup.add(wMesh);
-      }
-    }
   } else if (isFreddy) {
     eyeColor = 0x36e8ff;
     // Barba recortada dejando piel visible en pomulos y bigote marcado en relieve
@@ -1067,19 +1132,59 @@ export function createCharacterModel(id, skin = 'default') {
       headGroup.add(wing);
     }
 
-    // Gorra estampada de leopardo (amarilla/marron)
-    const leoMat = new THREE.MeshStandardMaterial({ map: getLeopardTex(), roughness: 0.75 });
-    const capCrown = new THREE.Mesh(
-      new THREE.SphereGeometry(0.20, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.54),
-      leoMat
-    );
-    capCrown.position.set(0, 0.09, 0);
-    headGroup.add(capCrown);
+    if (!isRatSuit) {
+      // Gorra estampada de leopardo (amarilla/marron)
+      const leoMat = new THREE.MeshStandardMaterial({ map: getLeopardTex(), roughness: 0.75 });
+      const capCrown = new THREE.Mesh(
+        new THREE.SphereGeometry(0.20, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.54),
+        leoMat
+      );
+      capCrown.position.set(0, 0.09, 0);
+      headGroup.add(capCrown);
 
-    const capBrim = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.025, 0.22), leoMat);
-    capBrim.position.set(0, 0.10, 0.18);
-    capBrim.rotation.x = 0.08;
-    headGroup.add(capBrim);
+      const capBrim = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.025, 0.22), leoMat);
+      capBrim.position.set(0, 0.10, 0.18);
+      capBrim.rotation.x = 0.08;
+      headGroup.add(capBrim);
+    } else {
+      // Capucha gris de traje de rata rodeando cabeza sin tapar barba, bigote ni gafas + orejas, bigotes y nariz rosa
+      const ratFurMat = new THREE.MeshStandardMaterial({ color: 0x6f6c74, roughness: 0.86 });
+      const ratPinkMat = new THREE.MeshStandardMaterial({ color: 0xf08c9e, roughness: 0.72 });
+
+      const ratHood = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.345), ratFurMat);
+      ratHood.position.set(0, 0.165, -0.006);
+      const ratBack = new THREE.Mesh(new THREE.BoxGeometry(0.355, 0.34, 0.095), ratFurMat);
+      ratBack.position.set(0, 0.01, -0.14);
+      headGroup.add(ratHood, ratBack);
+
+      for (const side of [-1, 1]) {
+        const ratSide = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.30, 0.20), ratFurMat);
+        ratSide.position.set(side * 0.168, 0.01, -0.05);
+        headGroup.add(ratSide);
+
+        const earOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.03, 14), ratFurMat);
+        earOuter.rotation.x = Math.PI / 2;
+        earOuter.position.set(side * 0.195, 0.24, -0.01);
+        const earInner = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.034, 12), ratPinkMat);
+        earInner.rotation.x = Math.PI / 2;
+        earInner.position.set(side * 0.195, 0.24, -0.005);
+        headGroup.add(earOuter, earInner);
+      }
+
+      const ratNoseTip = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), ratPinkMat);
+      ratNoseTip.position.set(0, -0.01, 0.178);
+      headGroup.add(ratNoseTip);
+
+      const whiskerMat = new THREE.MeshStandardMaterial({ color: 0x1e1b22, roughness: 0.8 });
+      for (const side of [-1, 1]) {
+        for (const wy of [-0.025, -0.040, -0.055]) {
+          const wMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.002, 0.16, 5), whiskerMat);
+          wMesh.rotation.z = Math.PI / 2 + side * (wy + 0.040) * 3.0;
+          wMesh.position.set(side * 0.135, wy, 0.16);
+          headGroup.add(wMesh);
+        }
+      }
+    }
 
     // Gafas oscuras sobre los ojos brillantes
     const frameMat = new THREE.MeshStandardMaterial({ color: 0x111216, metalness: 0.7, roughness: 0.3 });
@@ -1242,48 +1347,13 @@ export function createCharacterModel(id, skin = 'default') {
       const shadeBridge = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.014, 0.018), shadeFrameMat);
       shadeBridge.position.set(0, 0.028, 0.176);
       headGroup.add(shadeBridge);
+
+      // Braga / pasamontañas negro (shiesty) cubriendo parte baja de cara y cuello
+      const shiestyMat = new THREE.MeshStandardMaterial({ color: 0x111319, roughness: 0.85 });
+      const shiesty = new THREE.Mesh(new THREE.BoxGeometry(0.335, 0.155, 0.32), shiestyMat);
+      shiesty.position.set(0, -0.105, 0.008);
+      headGroup.add(shiesty);
     }
-  } else if (isAxularGolden) {
-    eyeColor = 0xfff4c2;
-    // Cabeza de Golden Freddy para Axular: oso dorado con hocico, nariz negra, orejas y sombrero de copa
-    browL.visible = false;
-    browR.visible = false;
-    nose.visible = false;
-    mouth.visible = false;
-
-    const gfGoldLight = new THREE.MeshStandardMaterial({ color: 0xe5be4e, roughness: 0.8 });
-    const gfDarkMat = new THREE.MeshStandardMaterial({ color: 0x0f1016, roughness: 0.6 });
-
-    const snoutBox = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.11, 0.11), gfGoldLight);
-    snoutBox.position.set(0, -0.055, 0.165);
-    const bearNose = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.042, 0.036), gfDarkMat);
-    bearNose.position.set(0, -0.016, 0.215);
-    const jawBox = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.058, 0.15), gfGoldLight);
-    jawBox.position.set(0, -0.145, 0.11);
-    headGroup.add(snoutBox, bearNose, jawBox);
-
-    const teethMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f6, roughness: 0.45 });
-    for (let t = -2; t <= 2; t++) {
-      const tooth = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.022, 0.014), teethMat);
-      tooth.position.set(t * 0.034, -0.114, 0.182);
-      headGroup.add(tooth);
-    }
-
-    for (const side of [-1, 1]) {
-      const bearEar = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.038, 14), handMat);
-      bearEar.rotation.x = Math.PI / 2;
-      bearEar.position.set(side * 0.185, 0.195, 0.0);
-      const earIn = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.042, 12), gfGoldLight);
-      earIn.rotation.x = Math.PI / 2;
-      earIn.position.set(side * 0.185, 0.195, 0.004);
-      headGroup.add(bearEar, earIn);
-    }
-
-    const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.018, 14), gfDarkMat);
-    hatBrim.position.set(0, 0.18, 0.0);
-    const hatCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.078, 0.11, 14), gfDarkMat);
-    hatCrown.position.set(0, 0.24, 0.0);
-    headGroup.add(hatBrim, hatCrown);
   } else if (isGolden) {
     eyeColor = 0xffe66b;
     // Rasgos faciales fieles a la referencia: mandibula marcada, orejas con piercing, cejas pobladas, morritos y flequillo despeinado oscuro
@@ -1385,6 +1455,39 @@ export function createCharacterModel(id, skin = 'default') {
       strand.position.set(sx, sy, sz);
       strand.rotation.set(Math.PI + 0.18, 0, rz);
       headGroup.add(strand);
+    }
+
+    if (isAxularGolden) {
+      // Capucha dorada de Golden Freddy rodeando cabeza/cuello sin tapar cara ni flequillo + orejas de oso y chistera
+      const gfGoldHood = new THREE.MeshStandardMaterial({ color: 0xd4a428, roughness: 0.82 });
+      const gfGoldLight = new THREE.MeshStandardMaterial({ color: 0xe5be4e, roughness: 0.8 });
+      const gfDarkMat = new THREE.MeshStandardMaterial({ color: 0x0f1016, roughness: 0.6 });
+
+      const hoodTop = new THREE.Mesh(new THREE.BoxGeometry(0.37, 0.075, 0.355), gfGoldHood);
+      hoodTop.position.set(0, 0.205, -0.008);
+      const hoodBack = new THREE.Mesh(new THREE.BoxGeometry(0.365, 0.34, 0.095), gfGoldHood);
+      hoodBack.position.set(0, 0.02, -0.142);
+      headGroup.add(hoodTop, hoodBack);
+
+      for (const side of [-1, 1]) {
+        const hoodSide = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.30, 0.21), gfGoldHood);
+        hoodSide.position.set(side * 0.172, 0.02, -0.045);
+        headGroup.add(hoodSide);
+
+        const bearEar = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 0.038, 14), gfGoldHood);
+        bearEar.rotation.x = Math.PI / 2;
+        bearEar.position.set(side * 0.185, 0.25, -0.005);
+        const earIn = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.042, 12), gfGoldLight);
+        earIn.rotation.x = Math.PI / 2;
+        earIn.position.set(side * 0.185, 0.25, 0.0);
+        headGroup.add(bearEar, earIn);
+      }
+
+      const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 0.018, 14), gfDarkMat);
+      hatBrim.position.set(0, 0.24, -0.005);
+      const hatCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.078, 0.11, 14), gfDarkMat);
+      hatCrown.position.set(0, 0.30, -0.005);
+      headGroup.add(hatBrim, hatCrown);
     }
   } else if (isSinLlave) {
     eyeColor = 0xffe135;
@@ -1521,7 +1624,12 @@ export function updateCharacterPose(model, id, pose, time, eyeGlow = 1) {
     p.rightArm.rotation.z = -0.08;
     if (id === 'foxy') {
       p.leftArm.rotation.x = -0.35;
-      p.rightArm.rotation.z = -0.18;
+      if (model.userData.skin === 'shades_vape') {
+        p.rightArm.rotation.x = -0.88;
+        p.rightArm.rotation.z = 0.12;
+      } else {
+        p.rightArm.rotation.z = -0.18;
+      }
       p.head.rotation.z = -0.08;
     }
   } else if (pose === 'peeking') {

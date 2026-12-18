@@ -111,7 +111,15 @@
 
     // Paneo horizontal de oficina
     this.panOffset = 0; // -240..240
-    this.touchPanTarget = null;
+    this.touchPanActive = false;
+    this.touchPanId = null;
+    this.touchPanNormX = 0.5;
+    this.touchStartX = 0;
+    this.touchStartY = 0;
+    this.touchStartTime = 0;
+    this.touchOnInteractable = false;
+    this.touchDragged = false;
+    this.touchPannedDist = 0;
     this.mouseNormX = 0.5;
     this.mouseNormY = 0.5;
     this.mouseInside = false;
@@ -497,16 +505,6 @@
       self._toggleFullscreen();
     });
 
-    // Activar pantalla completa automaticamente al primer toque en dispositivos moviles
-    function autoFullscreenOnTouch(e) {
-      if (!self._isTouchDevice() || !self._supportsFullscreen() || self.userExitedFullscreen) return;
-      if (e.target && e.target.closest && e.target.closest('#btn-hud-fullscreen')) return;
-      if (!document.fullscreenElement && !document.webkitFullscreenElement) {
-        self._enterFullscreen();
-      }
-    }
-    document.addEventListener('pointerdown', autoFullscreenOnTouch, { passive: true });
-    document.addEventListener('click', autoFullscreenOnTouch, { passive: true });
     document.addEventListener('touchstart', function () {
       self.audio.init();
     }, { passive: true });
@@ -655,6 +653,7 @@
 
     // Eventos del raton sobre el canvas (paneo + botones fisicos en oficina)
     this.canvas.addEventListener('mousemove', function (e) {
+      if (Date.now() - self.lastTouchTime < 700) return;
       var rect = self.canvas.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
       self.mouseNormX = (e.clientX - rect.left) / rect.width;
@@ -674,12 +673,63 @@
       self._handleOfficeTap(e.clientX, e.clientY);
     });
 
-    // Soporte tactil: tocar lado izq/der/centro para mover la camara + toque en botones/caja
+    // Soporte tactil: mantener el dedo para girar la camara progresivamente + tap en botones 3D
+    function findTouchById(touchList, id) {
+      if (!touchList) return null;
+      for (var i = 0; i < touchList.length; i++) {
+        if (touchList[i].identifier === id) return touchList[i];
+      }
+      return null;
+    }
+
     this.canvas.addEventListener(
       'touchstart',
       function (e) {
         self.audio.init();
+        self.lastTouchTime = Date.now();
+        self.mouseInside = false;
+        if (e.target !== self.canvas) return;
         if (self.state !== STATES.PLAYING || self.monitorOpen) return;
+        e.preventDefault();
+
+        if (self.touchPanActive) return;
+        var t = e.changedTouches && e.changedTouches[0];
+        if (!t) return;
+
+        var rect = self.canvas.getBoundingClientRect();
+        var normX = rect.width > 0 ? Math.max(0, Math.min(1, (t.clientX - rect.left) / rect.width)) : 0.5;
+        var hit =
+          typeof self.renderer.raycastOffice === 'function'
+            ? self.renderer.raycastOffice(t.clientX, t.clientY, true)
+            : null;
+
+        self.touchPanActive = true;
+        self.touchPanId = t.identifier;
+        self.touchPanNormX = normX;
+        self.touchStartX = t.clientX;
+        self.touchStartY = t.clientY;
+        self.touchStartTime = Date.now();
+        self.touchOnInteractable = !!hit;
+        self.touchDragged = false;
+        self.touchPannedDist = 0;
+      },
+      { passive: false }
+    );
+
+    this.canvas.addEventListener(
+      'touchmove',
+      function (e) {
+        if (!self.touchPanActive || self.state !== STATES.PLAYING || self.monitorOpen) return;
+        var t = findTouchById(e.touches, self.touchPanId);
+        if (!t) return;
+        self.lastTouchTime = Date.now();
+        var rect = self.canvas.getBoundingClientRect();
+        if (rect.width > 0) {
+          self.touchPanNormX = Math.max(0, Math.min(1, (t.clientX - rect.left) / rect.width));
+        }
+        if (Math.hypot(t.clientX - self.touchStartX, t.clientY - self.touchStartY) > 14) {
+          self.touchDragged = true;
+        }
         e.preventDefault();
       },
       { passive: false }
@@ -689,28 +739,40 @@
       'touchend',
       function (e) {
         self.lastTouchTime = Date.now();
-        if (self.state !== STATES.PLAYING || self.monitorOpen) return;
-        if (e.changedTouches && e.changedTouches.length > 0) {
-          var t = e.changedTouches[0];
-          var handled = self._handleOfficeTap(t.clientX, t.clientY);
-          if (!handled && !self.lookingBack) {
-            var rect = self.canvas.getBoundingClientRect();
-            if (rect.width > 0) {
-              var normX = (t.clientX - rect.left) / rect.width;
-              var panMax = self.renderer.getPanMax();
-              if (normX < 0.36) {
-                self.touchPanTarget = -panMax;
-              } else if (normX > 0.64) {
-                self.touchPanTarget = panMax;
-              } else {
-                self.touchPanTarget = 0;
-              }
-            }
-          }
+        self.mouseInside = false;
+        if (e.target !== self.canvas || !self.touchPanActive) return;
+        var t = findTouchById(e.changedTouches, self.touchPanId);
+        if (!t) return;
+
+        var wasInteractable = self.touchOnInteractable;
+        var wasDragged = self.touchDragged;
+        var pannedDist = self.touchPannedDist;
+        var elapsed = Date.now() - self.touchStartTime;
+        self._resetTouchPan();
+
+        if (
+          self.state === STATES.PLAYING &&
+          !self.monitorOpen &&
+          !wasDragged &&
+          pannedDist < 18 &&
+          (wasInteractable || elapsed < 280)
+        ) {
+          self._handleOfficeTap(t.clientX, t.clientY, true);
         }
         e.preventDefault();
       },
       { passive: false }
+    );
+
+    this.canvas.addEventListener(
+      'touchcancel',
+      function (e) {
+        if (!self.touchPanActive) return;
+        if (findTouchById(e.changedTouches, self.touchPanId) || !e.touches || e.touches.length === 0) {
+          self._resetTouchPan();
+        }
+      },
+      { passive: true }
     );
 
     // Atajos de teclado
@@ -751,12 +813,20 @@
     });
   };
 
-  GameEngine.prototype._handleOfficeTap = function (clientX, clientY) {
+  GameEngine.prototype._resetTouchPan = function () {
+    this.touchPanActive = false;
+    this.touchPanId = null;
+    this.touchOnInteractable = false;
+    this.touchDragged = false;
+    this.touchPannedDist = 0;
+  };
+
+  GameEngine.prototype._handleOfficeTap = function (clientX, clientY, isTouch) {
     this.audio.init();
     if (this.state !== STATES.PLAYING || this.monitorOpen) return false;
 
     if (typeof this.renderer.raycastOffice === 'function') {
-      var hit = this.renderer.raycastOffice(clientX, clientY);
+      var hit = this.renderer.raycastOffice(clientX, clientY, !!isTouch);
       if (hit === 'leftDoor') {
         this._toggleDoor('left');
         return true;
@@ -1044,6 +1114,9 @@
 
   GameEngine.prototype._setState = function (newState) {
     this.state = newState;
+    if (newState !== STATES.PLAYING) {
+      this._resetTouchPan();
+    }
     if (newState !== STATES.MENU) {
       this.galleryOpen = false;
       this.dom.screenModels.classList.add('hidden');
@@ -1099,7 +1172,7 @@
     this.bonnieWindowScared = false;
     this.chicaWindowScared = false;
     this.panOffset = 0;
-    this.touchPanTarget = null;
+    this._resetTouchPan();
 
     this.awake = 100.0;
     this.chocoStock = CHOCO_MAX;
@@ -1188,6 +1261,7 @@
   GameEngine.prototype._toggleLookBack = function () {
     if (this.state !== STATES.PLAYING || this.monitorOpen) return;
     this.lookingBack = !this.lookingBack;
+    this._resetTouchPan();
     this.autoTurnBackTimer = 0;
     if (this.lookingBack && this.restocking) {
       this.restocking = false;
@@ -1335,6 +1409,7 @@
     this.audio.playMonitorToggle(this.monitorOpen);
 
     if (this.monitorOpen) {
+      this._resetTouchPan();
       // Cancelar reposicion si sube el monitor
       this.restocking = false;
       this.restockTimer = 0;
@@ -1628,37 +1703,41 @@
 
       if (this.keysDown.ArrowLeft) {
         panSpeed -= 480;
-        this.touchPanTarget = null;
       }
       if (this.keysDown.ArrowRight) {
         panSpeed += 480;
-        this.touchPanTarget = null;
       }
 
       if (this.mouseInside) {
         if (this.mouseNormX < 0.28) {
           var strengthL = (0.28 - this.mouseNormX) / 0.28;
           panSpeed -= strengthL * 540;
-          this.touchPanTarget = null;
         } else if (this.mouseNormX > 0.72) {
           var strengthR = (this.mouseNormX - 0.72) / 0.28;
           panSpeed += strengthR * 540;
-          this.touchPanTarget = null;
+        }
+      }
+
+      if (this.touchPanActive) {
+        var allowTouchPan = !this.touchOnInteractable || this.touchDragged || (Date.now() - this.touchStartTime > 150);
+        if (allowTouchPan) {
+          var tSpeed = 0;
+          if (this.touchPanNormX < 0.44) {
+            var ratioL = (0.44 - this.touchPanNormX) / 0.44;
+            tSpeed = -(120 + ratioL * 320);
+          } else if (this.touchPanNormX > 0.56) {
+            var ratioR = (this.touchPanNormX - 0.56) / 0.44;
+            tSpeed = 120 + ratioR * 320;
+          }
+          if (tSpeed !== 0) {
+            panSpeed += tSpeed;
+            this.touchPannedDist += Math.abs(tSpeed * dt);
+          }
         }
       }
 
       if (panSpeed !== 0) {
         this.panOffset = Math.max(-panMax, Math.min(panMax, this.panOffset + panSpeed * dt));
-        this._updateCanvasCursor();
-      } else if (this.touchPanTarget !== null) {
-        var diff = this.touchPanTarget - this.panOffset;
-        var step = 1350 * dt;
-        if (Math.abs(diff) <= step) {
-          this.panOffset = this.touchPanTarget;
-          this.touchPanTarget = null;
-        } else {
-          this.panOffset += (diff > 0 ? 1 : -1) * step;
-        }
         this._updateCanvasCursor();
       }
     }

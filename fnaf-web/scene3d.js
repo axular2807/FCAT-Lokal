@@ -607,10 +607,10 @@ export function createLokalScene() {
     panel.add(doorBtnLbl);
 
     const doorHit = new THREE.Mesh(
-      new THREE.BoxGeometry(0.46, 0.40, 0.28),
+      new THREE.BoxGeometry(0.60, 0.36, 0.36),
       new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
     );
-    doorHit.position.set(0, 0.18, 0.10);
+    doorHit.position.set(0, 0.19, 0.10);
     doorHit.userData.action = side === 'left' ? 'leftDoor' : 'rightDoor';
     panel.add(doorHit);
     interactables.push(doorHit);
@@ -633,10 +633,10 @@ export function createLokalScene() {
     panel.add(lightBtnLbl);
 
     const lightHit = new THREE.Mesh(
-      new THREE.BoxGeometry(0.46, 0.40, 0.28),
+      new THREE.BoxGeometry(0.60, 0.36, 0.36),
       new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
     );
-    lightHit.position.set(0, -0.18, 0.10);
+    lightHit.position.set(0, -0.19, 0.10);
     lightHit.userData.action = side === 'left' ? 'leftLight' : 'rightLight';
     panel.add(lightHit);
     interactables.push(lightHit);
