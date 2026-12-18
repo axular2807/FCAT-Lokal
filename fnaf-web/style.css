@@ -892,6 +892,16 @@ body {
   background: rgba(38, 108, 164, 0.95);
 }
 
+.btn-chismi.choco {
+  background: rgba(110, 62, 32, 0.9);
+  border-color: #e5a66a;
+  color: #fff2e2;
+}
+
+.btn-chismi.choco:hover:not(:disabled) {
+  background: rgba(145, 82, 42, 0.96);
+}
+
 .btn-chismi.warn {
   background: rgba(135, 76, 18, 0.86);
   border-color: #ffbe55;
@@ -922,6 +932,51 @@ body {
   font-size: 11px;
   font-weight: bold;
   animation: callPulse 0.55s steps(2, start) infinite;
+}
+
+.chismi-door-alert {
+  position: absolute;
+  top: 92px;
+  right: 18px;
+  width: 258px;
+  padding: 8px 11px;
+  background: rgba(10, 18, 28, 0.92);
+  border: 2px solid #5ed2ff;
+  border-radius: 7px;
+  box-shadow: 0 0 18px rgba(94, 210, 255, 0.35);
+  z-index: 17;
+}
+
+.chismi-door-alert.crit {
+  background: rgba(34, 8, 12, 0.94);
+  border-color: #ff4444;
+  box-shadow: 0 0 22px rgba(255, 68, 68, 0.5);
+  animation: callPulse 0.6s steps(2, start) infinite;
+}
+
+.chismi-alert-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: bold;
+  color: #e6f6ff;
+  margin-bottom: 3px;
+}
+
+.chismi-alert-time {
+  font-size: 14px;
+  color: #ffd866;
+}
+
+.chismi-door-alert.crit .chismi-alert-time {
+  color: #ff6b6b;
+}
+
+.chismi-alert-sub {
+  font-size: 10.5px;
+  color: #b7d7f0;
 }
 
 .cctv-rec {
@@ -1323,7 +1378,7 @@ body {
 
 .model-tabs {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 8px;
 }
 
@@ -1368,6 +1423,13 @@ body {
   box-shadow: 0 0 14px rgba(94, 210, 255, 0.28);
 }
 
+.model-tab-btn.choco-tab.active {
+  background: rgba(165, 110, 32, 0.26);
+  border-color: #ffd866;
+  color: #fff3cf;
+  box-shadow: 0 0 14px rgba(255, 216, 102, 0.28);
+}
+
 .models-dossier-wrap {
   width: 100%;
 }
@@ -1390,6 +1452,78 @@ body {
 
 .model-dossier-card.chismi-card {
   border-color: #2f7099;
+}
+
+.model-dossier-card.choco-card {
+  border-color: #8c6a2b;
+}
+
+.choco-card .model-name {
+  color: #ffd866;
+}
+
+.choco-card .model-tag {
+  color: #7ee8ff;
+}
+
+.skin-selector-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+}
+
+.skin-selector-label {
+  font-size: 11px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #9ba8c4;
+  margin-right: 2px;
+}
+
+.skin-btn {
+  padding: 5px 11px;
+  background: rgba(20, 24, 36, 0.9);
+  border: 1px solid #3c435a;
+  border-radius: 5px;
+  color: #c8d0e4;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: bold;
+  cursor: pointer;
+  transition: background 0.14s, border-color 0.14s, color 0.14s, box-shadow 0.14s;
+}
+
+.skin-btn:hover {
+  border-color: #7888b0;
+  color: #ffffff;
+  background: rgba(36, 42, 62, 0.95);
+}
+
+.skin-btn.active {
+  background: rgba(40, 140, 210, 0.28);
+  border-color: #6beeff;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(107, 238, 255, 0.24);
+}
+
+.skin-btn.gold-skin.active {
+  background: rgba(190, 138, 24, 0.34);
+  border-color: #ffd866;
+  color: #fff6d6;
+  box-shadow: 0 0 12px rgba(255, 216, 102, 0.32);
+}
+
+.skin-btn.diamond-skin.active {
+  background: rgba(42, 175, 220, 0.34);
+  border-color: #8cf6ff;
+  color: #e8fcff;
+  box-shadow: 0 0 12px rgba(140, 246, 255, 0.34);
 }
 
 .chismi-card .model-name {
@@ -1656,6 +1790,20 @@ body {
     font-size: 10px;
   }
 
+  .skin-selector-row {
+    gap: 5px;
+    padding: 5px 7px;
+  }
+
+  .skin-selector-label {
+    font-size: 9.5px;
+  }
+
+  .skin-btn {
+    padding: 4px 7px;
+    font-size: 10px;
+  }
+
   .model-dossier-card {
     grid-template-columns: 145px 1fr;
     gap: 12px;
@@ -1697,6 +1845,25 @@ body {
   .hud-top-right {
     top: 6px;
     right: 10px;
+  }
+
+  .chismi-door-alert {
+    top: 64px;
+    right: 10px;
+    width: 215px;
+    padding: 6px 8px;
+  }
+
+  .chismi-alert-top {
+    font-size: 10px;
+  }
+
+  .chismi-alert-time {
+    font-size: 12px;
+  }
+
+  .chismi-alert-sub {
+    font-size: 9.5px;
   }
 
   .hud-clock {

@@ -100,17 +100,21 @@
       killTimer: 0
     };
 
+    var sinLvl = this.levels.sinLlave || 0;
+    var initMaxTime = Math.round(Math.max(14, 28 - sinLvl * 0.7));
     this.sinLlave = {
       id: 'sinLlave',
       name: 'Chismi',
       location: 'CAM 3',
+      present: false,
+      spawnTimer: sinLvl > 0 ? Math.max(18, 40 - sinLvl * 1.1) + Math.random() * 14 : 9999,
+      maxTime: initMaxTime,
+      timeLeft: initMaxTime,
       paciencia: 100,
       phase: 1,
-      yaVoyCooldown: 0,
-      voiceTimer: 5.5,
+      voiceTimer: 4.5,
       bangTimer: 2.2,
-      bangShakeTimer: 0,
-      slitOpenTimer: 0
+      bangShakeTimer: 0
     };
   };
 
@@ -293,39 +297,73 @@
     return result;
   };
 
+  AIManager.prototype._dismissSinLlave = function () {
+    var s = this.sinLlave;
+    var lvl = this._effectiveLevel('sinLlave');
+    var maxT = Math.round(Math.max(14, 28 - lvl * 0.7));
+    s.present = false;
+    s.maxTime = maxT;
+    s.timeLeft = maxT;
+    s.paciencia = 100;
+    s.phase = 1;
+    s.bangShakeTimer = 0;
+    s.spawnTimer = Math.max(30, 74 - lvl * 2.0) + Math.random() * 20;
+  };
+
   AIManager.prototype._updateSinLlave = function (dt, gameState, result) {
     var s = this.sinLlave;
-    if (s.yaVoyCooldown > 0) s.yaVoyCooldown = Math.max(0, s.yaVoyCooldown - dt);
     if (s.bangShakeTimer > 0) s.bangShakeTimer = Math.max(0, s.bangShakeTimer - dt);
-    if (s.slitOpenTimer > 0) s.slitOpenTimer = Math.max(0, s.slitOpenTimer - dt);
 
     var lvl = this._effectiveLevel('sinLlave');
     if (lvl <= 0) {
+      s.present = false;
       s.paciencia = 100;
       s.phase = 1;
       return;
     }
 
-    s.paciencia = Math.max(0, s.paciencia - (0.48 + lvl * 0.14) * dt);
+    if (!s.present) {
+      s.spawnTimer -= dt;
+      if (s.spawnTimer <= 0) {
+        if (this._rollSuccess(Math.max(6, lvl + 4))) {
+          var maxT = Math.round(Math.max(14, 28 - lvl * 0.7));
+          s.present = true;
+          s.maxTime = maxT;
+          s.timeLeft = maxT;
+          s.paciencia = 100;
+          s.phase = 1;
+          s.voiceTimer = 4.2;
+          s.bangTimer = 2.0;
+          this.audio.playChismiVoice();
+          this._triggerDisruptIfWatched('CAM 3', 'CAM 3', gameState);
+        } else {
+          s.spawnTimer = 6 + Math.random() * 6;
+        }
+      }
+      return;
+    }
 
-    if (s.paciencia <= 0) {
+    s.timeLeft = Math.max(0, s.timeLeft - dt);
+    s.paciencia = s.maxTime > 0 ? (s.timeLeft / s.maxTime) * 100 : 0;
+
+    if (s.timeLeft <= 0) {
       s.phase = 4;
       this.audio.playChismiBreach();
       result.jumpscare = 'sinLlave';
       return;
     }
 
-    if (s.paciencia < 40) {
+    if (s.paciencia < 35) {
       s.phase = 3;
       s.bangTimer -= dt;
       if (s.bangTimer <= 0) {
-        var intensity = Math.max(0.15, Math.min(1, (40 - s.paciencia) / 40));
+        var intensity = Math.max(0.15, Math.min(1, (35 - s.paciencia) / 35));
         this.audio.playChismiBang(intensity);
         s.bangShakeTimer = 0.28;
-        result.awakeDrainPenalty += 2.2;
-        s.bangTimer = Math.max(1.05, 3.1 - intensity * 1.95);
+        result.awakeDrainPenalty += 2.0;
+        s.bangTimer = Math.max(1.05, 2.8 - intensity * 1.65);
       }
-    } else if (s.paciencia < 70) {
+    } else if (s.paciencia < 68) {
       s.phase = 2;
       s.voiceTimer -= dt;
       if (s.voiceTimer <= 0) {
@@ -337,41 +375,14 @@
     }
   };
 
-  AIManager.prototype.sinLlaveSayYaVoy = function () {
-    if (this._effectiveLevel('sinLlave') <= 0 || this.sinLlave.yaVoyCooldown > 0) {
+  AIManager.prototype.sinLlaveGiveChoco = function () {
+    if (this._effectiveLevel('sinLlave') <= 0 || !this.sinLlave.present) {
       return { ok: false };
     }
-    this.sinLlave.paciencia = Math.min(100, this.sinLlave.paciencia + 25);
-    this.sinLlave.phase = this.sinLlave.paciencia < 40 ? 3 : this.sinLlave.paciencia < 70 ? 2 : 1;
-    this.sinLlave.yaVoyCooldown = 5.0;
+    this._dismissSinLlave();
     this.audio.playChismiYaVoy();
-    return { ok: true, powerCost: 1.0 };
-  };
-
-  AIManager.prototype.sinLlaveOpenSlit = function () {
-    if (this._effectiveLevel('sinLlave') <= 0) {
-      return { ok: false };
-    }
-    this.sinLlave.paciencia = 100;
-    this.sinLlave.phase = 1;
-    this.sinLlave.slitOpenTimer = 1.6;
-    this.audio.playChismiSlit();
-
-    var triggeredAlert = false;
-
-    if (this.chica.location === 'CAM 3') {
-      this.chica.location = 'CAM 4B';
-      this.audio.playFootsteps(0.65, 0.18);
-      triggeredAlert = true;
-    }
-
-    if (this.freddy.location === 'CAM 3') {
-      this.freddy.location = 'CAM 4B';
-      this.audio.playFreddyLaugh();
-      triggeredAlert = true;
-    }
-
-    return { ok: true, chicaEnteredDoor: false, triggeredAlert: triggeredAlert };
+    this.audio.playChocoRestock();
+    return { ok: true };
   };
 
   AIManager.prototype._updateBonnie = function (dt, gameState, result) {
@@ -613,7 +624,7 @@
     if (camId === 'CAM 2B' && this.goldenFreddy.posterActive) {
       list.push('golden_freddy');
     }
-    if (camId === 'CAM 3' && this._effectiveLevel('sinLlave') > 0) {
+    if (camId === 'CAM 3' && this._effectiveLevel('sinLlave') > 0 && this.sinLlave.present) {
       list.push('sinLlave');
     }
     return list;
@@ -625,7 +636,9 @@
       chica: this.chica.location,
       foxy: this.foxy.running ? 'CORRIENDO (CAM 2A)' : 'CAM 1C [Fase ' + this.foxy.stage + '/3]',
       freddy: this.freddy.location,
-      sinLlave: 'CAM 3 [' + Math.round(this.sinLlave.paciencia) + '% · Fase ' + this.sinLlave.phase + ']',
+      sinLlave: this.sinLlave.present
+        ? 'CAM 3 [' + Math.ceil(this.sinLlave.timeLeft) + 's · Fase ' + this.sinLlave.phase + ']'
+        : 'AUSENTE',
       golden_freddy: this.goldenFreddy.inOffice
         ? 'OFICINA'
         : this.goldenFreddy.posterActive

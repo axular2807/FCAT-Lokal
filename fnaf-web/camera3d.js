@@ -15,6 +15,7 @@ const VERTEX_SHADER = `
 `;
 
 const FRAGMENT_SHADER = `
+  precision mediump float;
   uniform sampler2D tDiffuse;
   uniform float uTime;
   uniform float uCctvMode;
@@ -128,18 +129,25 @@ const FRAGMENT_SHADER = `
 
 function createSmokeTexture() {
   const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 128;
+  c.width = 64;
+  c.height = 64;
   const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 31);
   g.addColorStop(0, 'rgba(235, 240, 248, 0.85)');
   g.addColorStop(0.5, 'rgba(198, 206, 222, 0.35)');
   g.addColorStop(1, 'rgba(170, 180, 198, 0)');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 128, 128);
+  ctx.fillRect(0, 0, 64, 64);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+function detectLowEndDevice() {
+  const cores = navigator.hardwareConcurrency || 0;
+  const mem = navigator.deviceMemory || 0;
+  const coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  return (cores > 0 && cores <= 4) || (mem > 0 && mem <= 4) || coarse;
 }
 
 export class Renderer3D {
@@ -147,20 +155,24 @@ export class Renderer3D {
     this.canvas = canvas;
     this.width = LOGICAL_W;
     this.height = LOGICAL_H;
+    this.autoLowEnd = detectLowEndDevice();
+    this.qualityMode = 'auto';
+    this.rtWidth = LOGICAL_W;
+    this.rtHeight = LOGICAL_H;
+    this.maxSmoke = 48;
 
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
-      antialias: true,
-      powerPreference: 'high-performance'
+      antialias: !this.autoLowEnd,
+      powerPreference: this.autoLowEnd ? 'low-power' : 'high-performance'
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(LOGICAL_W, LOGICAL_H, false);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.26;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
     // RenderTarget para post-proceso CRT / CCTV / Vigilia / Choco
-    this.renderTarget = new THREE.WebGLRenderTarget(LOGICAL_W, LOGICAL_H, {
+    this.renderTarget = new THREE.WebGLRenderTarget(this.rtWidth, this.rtHeight, {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       format: THREE.RGBAFormat
@@ -192,6 +204,15 @@ export class Renderer3D {
 
     // Escena principal del Lokal Andoni 3D
     this.world = createLokalScene();
+    this.skins = {
+      bonnie: 'default',
+      chica: 'default',
+      foxy: 'default',
+      freddy: 'default',
+      golden_freddy: 'default',
+      sinLlave: 'default',
+      choco: 'default'
+    };
 
     // Camara primera persona del jugador en la oficina
     this.playerCam = new THREE.PerspectiveCamera(62, LOGICAL_W / LOGICAL_H, 0.08, 45);
@@ -218,22 +239,58 @@ export class Renderer3D {
     this._initJumpscareScene();
     // Escena dedicada para Menu, Victoria y Previews de Modelos
     this._initOverlayScenes();
+
+    this.setQuality('auto');
   }
 
-  _createFirstPersonChoco() {
-    const group = new THREE.Group();
-    group.position.set(0.32, -0.28, -0.52);
-    group.rotation.set(0.25, -0.35, 0.45);
+  _detectLowEndDevice() {
+    return detectLowEndDevice();
+  }
 
-    const paperMat = new THREE.MeshStandardMaterial({ color: 0xb08354, roughness: 0.85 });
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.010, 0.24, 10), paperMat);
+  setQuality(mode = 'auto') {
+    const valid = mode === 'low' || mode === 'high' ? mode : 'auto';
+    const effectiveLow = valid === 'low' || (valid === 'auto' && this.autoLowEnd);
+    this.qualityMode = valid;
+
+    const dpr = window.devicePixelRatio || 1;
+    const targetPr =
+      valid === 'low'
+        ? Math.min(dpr, 0.85)
+        : effectiveLow
+        ? Math.min(dpr, 1.0)
+        : Math.min(dpr, 1.35);
+
+    this.renderer.setPixelRatio(targetPr);
+    this.renderer.setSize(LOGICAL_W, LOGICAL_H, false);
+
+    this.rtWidth = valid === 'low' ? 768 : effectiveLow ? 854 : LOGICAL_W;
+    this.rtHeight = valid === 'low' ? 432 : effectiveLow ? 480 : LOGICAL_H;
+    this.renderTarget.setSize(this.rtWidth, this.rtHeight);
+
+    this.maxSmoke = valid === 'low' ? 20 : effectiveLow ? 28 : 48;
+    while (this.smokeParticles.length > this.maxSmoke) {
+      const old = this.smokeParticles.shift();
+      this.smokeGroup.remove(old.sprite);
+      old.sprite.material.dispose();
+    }
+  }
+
+  getEffectiveQuality() {
+    if (this.qualityMode === 'low') return 'low';
+    const effectiveLow = this.qualityMode === 'auto' && this.autoLowEnd;
+    return effectiveLow ? 'balanced' : 'high';
+  }
+
+  _buildChocoMeshGroup() {
+    const group = new THREE.Group();
+
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xb08354, roughness: 0.85, metalness: 0.04 });
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.010, 0.24, 12), bodyMat);
     body.rotation.z = Math.PI / 2;
     group.add(body);
 
-    const filter = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.010, 0.009, 0.045, 10),
-      new THREE.MeshStandardMaterial({ color: 0xdec49e, roughness: 0.9 })
-    );
+    const filterMat = new THREE.MeshStandardMaterial({ color: 0xdec49e, roughness: 0.9 });
+    const filter = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.009, 0.045, 10), filterMat);
     filter.rotation.z = Math.PI / 2;
     filter.position.x = 0.14;
     group.add(filter);
@@ -247,7 +304,102 @@ export class Renderer3D {
     ember.position.x = -0.122;
     group.add(ember);
 
-    return { group, emberMat };
+    // Adornos exclusivos para skin Dorado
+    const goldRingsGroup = new THREE.Group();
+    const goldRingMat = new THREE.MeshStandardMaterial({
+      color: 0xffe47a,
+      emissive: 0x8c5c00,
+      emissiveIntensity: 0.45,
+      metalness: 0.95,
+      roughness: 0.12
+    });
+    for (const gx of [-0.07, 0.03, 0.115]) {
+      const r = new THREE.Mesh(new THREE.TorusGeometry(0.0155, 0.0024, 8, 16), goldRingMat);
+      r.rotation.y = Math.PI / 2;
+      r.position.x = gx;
+      goldRingsGroup.add(r);
+    }
+    goldRingsGroup.visible = false;
+    group.add(goldRingsGroup);
+
+    // Facetas brillantes para skin Diamante
+    const diamondGemsGroup = new THREE.Group();
+    const gemMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0x72f0ff,
+      emissiveIntensity: 1.65,
+      metalness: 0.88,
+      roughness: 0.06
+    });
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2;
+      const gx = -0.09 + (i % 4) * 0.055;
+      const rad = 0.0145;
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.0058, 0), gemMat);
+      gem.position.set(gx, Math.cos(ang) * rad, Math.sin(ang) * rad);
+      diamondGemsGroup.add(gem);
+    }
+    diamondGemsGroup.visible = false;
+    group.add(diamondGemsGroup);
+
+    return { group, bodyMat, filterMat, emberMat, goldRingsGroup, diamondGemsGroup };
+  }
+
+  _applyChocoSkinToRig(rig, skinId = 'default') {
+    if (!rig) return;
+    if (skinId === 'gold') {
+      rig.bodyMat.color.setHex(0xffd24a);
+      rig.bodyMat.emissive.setHex(0x6b4400);
+      rig.bodyMat.emissiveIntensity = 0.38;
+      rig.bodyMat.metalness = 0.92;
+      rig.bodyMat.roughness = 0.16;
+
+      rig.filterMat.color.setHex(0xffe788);
+      rig.filterMat.metalness = 0.85;
+      rig.filterMat.roughness = 0.2;
+
+      rig.emberMat.color.setHex(0xffbb33);
+      rig.emberMat.emissive.setHex(0xff9911);
+      rig.goldRingsGroup.visible = true;
+      rig.diamondGemsGroup.visible = false;
+    } else if (skinId === 'diamond') {
+      rig.bodyMat.color.setHex(0xc8f8ff);
+      rig.bodyMat.emissive.setHex(0x32d4ff);
+      rig.bodyMat.emissiveIntensity = 0.55;
+      rig.bodyMat.metalness = 0.78;
+      rig.bodyMat.roughness = 0.08;
+
+      rig.filterMat.color.setHex(0xe2fbff);
+      rig.filterMat.metalness = 0.85;
+      rig.filterMat.roughness = 0.15;
+
+      rig.emberMat.color.setHex(0x8cf6ff);
+      rig.emberMat.emissive.setHex(0x3de8ff);
+      rig.goldRingsGroup.visible = false;
+      rig.diamondGemsGroup.visible = true;
+    } else {
+      rig.bodyMat.color.setHex(0xb08354);
+      rig.bodyMat.emissive.setHex(0x000000);
+      rig.bodyMat.emissiveIntensity = 0;
+      rig.bodyMat.metalness = 0.04;
+      rig.bodyMat.roughness = 0.85;
+
+      rig.filterMat.color.setHex(0xdec49e);
+      rig.filterMat.metalness = 0.0;
+      rig.filterMat.roughness = 0.9;
+
+      rig.emberMat.color.setHex(0xff6220);
+      rig.emberMat.emissive.setHex(0xff5a18);
+      rig.goldRingsGroup.visible = false;
+      rig.diamondGemsGroup.visible = false;
+    }
+  }
+
+  _createFirstPersonChoco() {
+    const rig = this._buildChocoMeshGroup();
+    rig.group.position.set(0.32, -0.28, -0.52);
+    rig.group.rotation.set(0.25, -0.35, 0.45);
+    return rig;
   }
 
   _initJumpscareScene() {
@@ -338,6 +490,59 @@ export class Renderer3D {
       this.previewScene.add(pm);
       this.previewModels[id] = pm;
     }
+
+    this.chocoPreviewRig = this._buildChocoMeshGroup();
+    this.chocoPreviewRig.group.scale.setScalar(3.4);
+    this.chocoPreviewRig.group.position.set(0, 0.96, 0);
+    this.chocoPreviewRig.group.rotation.set(0.18, 0.4, 0.25);
+    this.chocoPreviewRig.group.visible = false;
+    this.previewScene.add(this.chocoPreviewRig.group);
+  }
+
+  setCharacterSkin(id, skinId = 'default') {
+    this.skins[id] = skinId;
+    if (this.world && typeof this.world.setCharacterSkin === 'function') {
+      this.world.setCharacterSkin(id, skinId);
+    }
+    if (this.jumpscareModels && this.jumpscareModels[id]) {
+      this.jumpscareScene.remove(this.jumpscareModels[id]);
+      const jm = createCharacterModel(id, skinId);
+      jm.visible = false;
+      this.jumpscareScene.add(jm);
+      this.jumpscareModels[id] = jm;
+    }
+    if (this.previewModels && this.previewModels[id]) {
+      const wasVis = this.previewModels[id].visible;
+      this.previewScene.remove(this.previewModels[id]);
+      const pm = createCharacterModel(id, skinId);
+      pm.visible = wasVis;
+      this.previewScene.add(pm);
+      this.previewModels[id] = pm;
+    }
+    if (id === 'freddy' && this.menuFreddy) {
+      this.menuScene.remove(this.menuFreddy);
+      this.menuFreddy = createCharacterModel('freddy', skinId);
+      this.menuFreddy.position.set(0.68, -0.10, -0.30);
+      this.menuFreddy.rotation.y = -0.36;
+      this.menuScene.add(this.menuFreddy);
+    }
+  }
+
+  setChocoSkin(skinId = 'default') {
+    this.skins.choco = skinId;
+    this._applyChocoSkinToRig(this.chocoRig, skinId);
+    this._applyChocoSkinToRig(this.chocoPreviewRig, skinId);
+  }
+
+  setSkins(skinsMap) {
+    if (!skinsMap) return;
+    for (const key of Object.keys(skinsMap)) {
+      if (key === 'choco') {
+        this.setChocoSkin(skinsMap[key] || 'default');
+      } else {
+        this.setCharacterSkin(key, skinsMap[key] || 'default');
+      }
+    }
   }
 
   _renderWithPost(scene, cam, opts) {
@@ -352,13 +557,14 @@ export class Renderer3D {
     this.postMat.uniforms.uChocoBurst.value = opts.chocoBurst || 0.0;
     this.postMat.uniforms.uParanoia.value = opts.paranoia || 0.0;
 
-    this.renderer.setViewport(0, 0, LOGICAL_W, LOGICAL_H);
     this.renderer.setScissorTest(false);
     this.renderer.setRenderTarget(this.renderTarget);
+    this.renderer.setViewport(0, 0, this.rtWidth, this.rtHeight);
     this.renderer.clear();
     this.renderer.render(scene, cam);
 
     this.renderer.setRenderTarget(null);
+    this.renderer.setViewport(0, 0, LOGICAL_W, LOGICAL_H);
     this.renderer.render(this.postScene, this.postCam);
   }
 
@@ -399,6 +605,9 @@ export class Renderer3D {
   }
 
   spawnSmokeBurst(count = 1) {
+    if (this.maxSmoke <= 28) {
+      count = Math.max(1, Math.round(count * 0.55));
+    }
     for (let i = 0; i < count; i++) {
       const life = 2.6 + Math.random() * 1.4;
       const mat = new THREE.SpriteMaterial({
@@ -427,7 +636,7 @@ export class Renderer3D {
         maxLife: life
       });
     }
-    while (this.smokeParticles.length > 90) {
+    while (this.smokeParticles.length > this.maxSmoke) {
       const old = this.smokeParticles.shift();
       this.smokeGroup.remove(old.sprite);
       old.sprite.material.dispose();
@@ -642,11 +851,20 @@ export class Renderer3D {
     for (const k of Object.keys(this.previewModels)) {
       this.previewModels[k].visible = k === id;
     }
-    const pm = this.previewModels[id];
-    if (pm) {
-      pm.position.set(0, 0, 0);
-      pm.rotation.y = Math.sin((opts.time || 0) * 0.7) * 0.45;
-      updateCharacterPose(pm, id, 'idle', opts.time || 0, 1);
+    if (this.chocoPreviewRig) {
+      this.chocoPreviewRig.group.visible = id === 'choco';
+    }
+    if (id === 'choco' && this.chocoPreviewRig) {
+      const t = opts.time || 0;
+      this.chocoPreviewRig.group.position.set(0, 0.96 + Math.sin(t * 1.8) * 0.05, 0);
+      this.chocoPreviewRig.group.rotation.set(0.22, t * 0.9, 0.25 + Math.sin(t * 1.4) * 0.1);
+    } else {
+      const pm = this.previewModels[id];
+      if (pm) {
+        pm.position.set(0, 0, 0);
+        pm.rotation.y = Math.sin((opts.time || 0) * 0.7) * 0.45;
+        updateCharacterPose(pm, id, 'idle', opts.time || 0, 1);
+      }
     }
 
     this.renderer.setRenderTarget(null);

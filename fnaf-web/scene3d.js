@@ -221,7 +221,7 @@ export function createLokalScene() {
   const floorMat = new THREE.MeshStandardMaterial({ map: getFloorTex(), roughness: 0.82, metalness: 0.06 });
   const ceilingMat = new THREE.MeshStandardMaterial({ color: 0x20222d, roughness: 0.9 });
   const metalMat = new THREE.MeshStandardMaterial({ color: 0x54596b, roughness: 0.42, metalness: 0.65 });
-  const glassMat = new THREE.MeshPhysicalMaterial({
+  const glassMat = new THREE.MeshStandardMaterial({
     color: 0x8fb8d6,
     transparent: true,
     opacity: 0.14,
@@ -872,7 +872,7 @@ export function createLokalScene() {
   cam3Group.add(entranceDoorPivot);
 
   const doorFrameMat = new THREE.MeshStandardMaterial({ color: 0x1e222c, metalness: 0.65, roughness: 0.45 });
-  const translucentGlassMat = new THREE.MeshPhysicalMaterial({
+  const translucentGlassMat = new THREE.MeshStandardMaterial({
     color: 0xaad8f0,
     transparent: true,
     opacity: 0.34,
@@ -1039,13 +1039,44 @@ export function createLokalScene() {
     }
   };
 
+  const roomGroups = {
+    office: officeGroup,
+    'CAM 1A': cam1aGroup,
+    'CAM 1B': cam1bGroup,
+    'CAM 1C': cam1cGroup,
+    'CAM 2A': cam2aGroup,
+    'CAM 2B': cam2bGroup,
+    'CAM 3': cam3Group,
+    'CAM 4A': cam4aGroup,
+    'CAM 4B': cam4bGroup
+  };
+  const cctvVisibleRooms = {
+    'CAM 1A': ['CAM 1A', 'CAM 1B'],
+    'CAM 1B': ['CAM 1B', 'CAM 1A', 'CAM 1C'],
+    'CAM 1C': ['CAM 1C', 'CAM 1B'],
+    'CAM 2A': ['CAM 2A', 'CAM 1B', 'CAM 1C'],
+    'CAM 2B': ['CAM 2B', 'office'],
+    'CAM 3': ['CAM 3', 'CAM 1B', 'CAM 4A'],
+    'CAM 4A': ['CAM 4A', 'CAM 1B', 'CAM 3'],
+    'CAM 4B': ['CAM 4B', 'office']
+  };
+
   let lastPosterAxular = false;
 
   function updateWorld(state, ai, time) {
     const isOutage = state.mode === 'POWER_OUTAGE';
     const inCctv = !!state.inCctv;
+    const activeCamId = state.currentCam || 'CAM 1A';
     const camLightOn = inCctv && !isOutage && !!state.camLightOn;
     const breakersTripped = !isOutage && !!state.breakersTripped;
+
+    // Culling de salas: oculta habitaciones que no estan en vista para reducir draw calls en dispositivos antiguos
+    const visibleList = inCctv
+      ? cctvVisibleRooms[activeCamId] || [activeCamId]
+      : ['office', 'CAM 2B', 'CAM 4B'];
+    for (const key of Object.keys(roomGroups)) {
+      roomGroups[key].visible = visibleList.includes(key);
+    }
 
     // Objetos desbloqueados en escritorio segun noches superadas
     const nightsBeat = Math.max(0, (state.unlockedNight || 1) - 1);
@@ -1086,7 +1117,7 @@ export function createLokalScene() {
 
     // Luces por modo de vista (en oficina los pasillos no reciben luz de las salas CCTV)
     hemi.intensity = isOutage ? 0.06 : inCctv ? (camLightOn ? 0.58 : 0.42) : breakersTripped ? 0.20 : 0.34;
-    if (isOutage) {
+    if (isOutage || inCctv) {
       officeLight.intensity = 0;
     } else if (breakersTripped) {
       officeLight.color.setHex(0xff3344);
@@ -1098,15 +1129,15 @@ export function createLokalScene() {
     purpleLedMat.emissiveIntensity = isOutage ? 0 : breakersTripped ? 0.18 : 2.2;
     cyanLedMat.emissiveIntensity = isOutage ? 0 : breakersTripped ? 0.14 : 2.0;
 
-    tvBlueLight.intensity = inCctv ? 2.2 : 0;
-    consoleGreenLight.intensity = inCctv ? 1.4 : 0;
-    cam1bLight.intensity = inCctv ? 1.6 : 0;
-    vipLight.intensity = inCctv ? 1.7 : 0;
-    westHallLight.intensity = inCctv ? 1.5 : 0;
-    fridgeLight.intensity = inCctv ? 1.8 : 0;
-    cam3Light.intensity = inCctv ? 2.0 : 0;
-    cam4aLight.intensity = inCctv ? 1.5 : 0;
-    eastLight.intensity = inCctv ? 1.8 : 0;
+    tvBlueLight.intensity = inCctv && cam1aGroup.visible ? 2.2 : 0;
+    consoleGreenLight.intensity = inCctv && cam1aGroup.visible ? 1.4 : 0;
+    cam1bLight.intensity = inCctv && cam1bGroup.visible ? 1.6 : 0;
+    vipLight.intensity = inCctv && cam1cGroup.visible ? 1.7 : 0;
+    westHallLight.intensity = inCctv && cam2aGroup.visible ? 1.5 : 0;
+    fridgeLight.intensity = inCctv && cam2bGroup.visible ? 1.8 : 0;
+    cam3Light.intensity = inCctv && cam3Group.visible ? 2.0 : 0;
+    cam4aLight.intensity = inCctv && cam4aGroup.visible ? 1.5 : 0;
+    eastLight.intensity = inCctv && cam4bGroup.visible ? 1.8 : 0;
     if (!isOutage && !breakersTripped) {
       fanBlades.rotation.z = -time * 18;
     }
@@ -1202,22 +1233,19 @@ export function createLokalScene() {
     rightCurtain.position.x = -8.15 + openFrac * 0.88;
     rightCurtain.scale.x = 1 - openFrac * 0.45;
 
-    // Barrido automatico suave en las camaras CCTV + linterna activa + puerta de cristal de Chismi en CAM 3
+    // Barrido automatico suave en la camara CCTV activa + linterna + puerta de cristal de Chismi en CAM 3
     const sweep = Math.sin(time * 0.55) * 0.85;
-    const activeCamId = state.currentCam || 'CAM 1A';
     const sinObj = ai ? ai.sinLlave : null;
     const sinActive = !isOutage && !!(ai && ai.levels && ai.levels.sinLlave > 0);
-    const chismiShake = sinObj && sinObj.bangShakeTimer > 0 ? Math.min(1, sinObj.bangShakeTimer / 0.28) : 0;
+    const sinPresent = sinActive && !!(sinObj && sinObj.present);
+    const chismiShake = sinPresent && sinObj.bangShakeTimer > 0 ? Math.min(1, sinObj.bangShakeTimer / 0.28) : 0;
 
-    chismiPhoneLight.intensity = inCctv && activeCamId === 'CAM 3' && sinActive
-      ? (sinObj && sinObj.phase >= 3 ? 2.6 : 1.95) + Math.sin(time * 12) * 0.2
+    chismiPhoneLight.intensity = inCctv && activeCamId === 'CAM 3' && sinPresent
+      ? (sinObj.phase >= 3 ? 2.6 : 1.95) + Math.sin(time * 12) * 0.2
       : 0;
 
-    if (sinObj && sinObj.phase === 4) {
+    if (sinPresent && sinObj.phase === 4) {
       entranceDoorPivot.rotation.y = -1.25;
-      entranceDoorPivot.position.set(10.12, 0, -10.32);
-    } else if (sinObj && sinObj.slitOpenTimer > 0) {
-      entranceDoorPivot.rotation.y = -0.34;
       entranceDoorPivot.position.set(10.12, 0, -10.32);
     } else if (chismiShake > 0) {
       entranceDoorPivot.rotation.y = (Math.random() - 0.5) * 0.08 * chismiShake;
@@ -1227,27 +1255,29 @@ export function createLokalScene() {
       entranceDoorPivot.position.set(10.12, 0, -10.32);
     }
 
-    for (const camId of Object.keys(cameras)) {
-      const c = cameras[camId];
-      const bt = c.userData.baseTarget;
-      let tx = bt.x;
-      let ty = bt.y;
-      let tz = bt.z;
-      if (camId === 'CAM 3') {
-        tz = bt.z + sweep * 0.45;
-        if (chismiShake > 0) {
-          ty += (Math.random() - 0.5) * 0.11 * chismiShake;
-          tz += (Math.random() - 0.5) * 0.14 * chismiShake;
+    if (inCctv) {
+      const c = cameras[activeCamId];
+      if (c) {
+        const bt = c.userData.baseTarget;
+        let tx = bt.x;
+        let ty = bt.y;
+        let tz = bt.z;
+        if (activeCamId === 'CAM 3') {
+          tz = bt.z + sweep * 0.45;
+          if (chismiShake > 0) {
+            ty += (Math.random() - 0.5) * 0.11 * chismiShake;
+            tz += (Math.random() - 0.5) * 0.14 * chismiShake;
+          }
+        } else {
+          const sx = activeCamId === 'CAM 2A' || activeCamId === 'CAM 4A' ? sweep * 0.35 : sweep;
+          tx = bt.x + sx;
         }
-      } else {
-        const sx = camId === 'CAM 2A' || camId === 'CAM 4A' ? sweep * 0.35 : sweep;
-        tx = bt.x + sx;
-      }
-      c.lookAt(tx, ty, tz);
-      if (camLightOn && camId === activeCamId) {
-        camFlashlight.position.copy(c.position);
-        camFlashlight.target.position.set(tx, ty, tz);
-        camFlashlight.target.updateMatrixWorld();
+        c.lookAt(tx, ty, tz);
+        if (camLightOn) {
+          camFlashlight.position.copy(c.position);
+          camFlashlight.target.position.set(tx, ty, tz);
+          camFlashlight.target.updateMatrixWorld();
+        }
       }
     }
     camFlashlight.intensity = camLightOn ? (Math.random() > 0.06 ? 15.0 : 5.5) : 0;
@@ -1257,7 +1287,7 @@ export function createLokalScene() {
       // Andonicat (bonnie)
       const bSpot = spotCoords.bonnie[ai.bonnie.location];
       if (bSpot) {
-        characters.bonnie.visible = ai.bonnie.location === 'LEFT_DOOR' ? !inCctv && leftLit : true;
+        characters.bonnie.visible = ai.bonnie.location === 'LEFT_DOOR' ? !inCctv && leftLit : inCctv;
         characters.bonnie.position.set(bSpot.x, 0, bSpot.z);
         characters.bonnie.rotation.y = bSpot.ry;
         updateCharacterPose(characters.bonnie, 'bonnie', 'idle', time, 1);
@@ -1268,7 +1298,7 @@ export function createLokalScene() {
       // Joel (chica)
       const cSpot = spotCoords.chica[ai.chica.location];
       if (cSpot) {
-        characters.chica.visible = ai.chica.location === 'RIGHT_DOOR' ? !inCctv && rightLit : true;
+        characters.chica.visible = ai.chica.location === 'RIGHT_DOOR' ? !inCctv && rightLit : inCctv;
         characters.chica.position.set(cSpot.x, 0, cSpot.z);
         characters.chica.rotation.y = cSpot.ry;
         updateCharacterPose(characters.chica, 'chica', 'idle', time, 1);
@@ -1285,7 +1315,7 @@ export function createLokalScene() {
       } else {
         const fSpot = spotCoords.freddy[ai.freddy.location];
         if (fSpot && !isOutage) {
-          characters.freddy.visible = true;
+          characters.freddy.visible = inCctv;
           characters.freddy.position.set(fSpot.x, 0, fSpot.z);
           characters.freddy.rotation.y = fSpot.ry;
           updateCharacterPose(characters.freddy, 'freddy', 'idle', time, 1);
@@ -1296,13 +1326,13 @@ export function createLokalScene() {
 
       // Navajitas (foxy) en CAM 1C o corriendo por CAM 2A
       if (foxy && foxy.running) {
-        characters.foxy.visible = true;
+        characters.foxy.visible = inCctv;
         const progress = Math.max(0, Math.min(1, 1 - foxy.runTimer / 2.6));
         characters.foxy.position.set(-5.0, 0, -8.5 + progress * 4.2);
         characters.foxy.rotation.y = 0;
         updateCharacterPose(characters.foxy, 'foxy', 'running', time, 1);
       } else {
-        characters.foxy.visible = true;
+        characters.foxy.visible = inCctv;
         if (foxyStage === 0) {
           characters.foxy.position.set(-9.1, 0, -13.1);
           characters.foxy.rotation.y = 0.28;
@@ -1328,8 +1358,8 @@ export function createLokalScene() {
         characters.golden_freddy.visible = false;
       }
 
-      // Chismi / El Sin Llave (sinLlave) fuera de la puerta translucida de CAM 3
-      if (!isOutage && sinActive && sinObj) {
+      // Chismi / El Sin Llave (sinLlave) fuera de la puerta translucida de CAM 3 solo cuando ha llegado
+      if (!isOutage && sinPresent && (!inCctv || cam3Group.visible)) {
         characters.sinLlave.visible = true;
         const sinPhase = sinObj.phase || 1;
         const sinX = sinPhase === 1 ? 10.88 : sinPhase === 2 ? 10.68 : 10.50;
@@ -1344,11 +1374,28 @@ export function createLokalScene() {
     }
   }
 
+  function setCharacterSkin(id, skinId = 'default') {
+    const oldModel = characters[id];
+    if (!oldModel) return;
+    const wasVisible = oldModel.visible;
+    const oldPos = oldModel.position.clone();
+    const oldRotY = oldModel.rotation.y;
+    scene.remove(oldModel);
+
+    const nextModel = createCharacterModel(id, skinId);
+    nextModel.visible = wasVisible;
+    nextModel.position.copy(oldPos);
+    nextModel.rotation.y = oldRotY;
+    scene.add(nextModel);
+    characters[id] = nextModel;
+  }
+
   return {
     scene,
     cameras,
     characters,
     interactables,
+    setCharacterSkin,
     updateWorld
   };
 }

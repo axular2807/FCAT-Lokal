@@ -14,6 +14,17 @@
   };
 
   var STORAGE_KEY = 'fnaf_web_unlocked_night_v1';
+  var QUALITY_STORAGE_KEY = 'fnaf_web_quality_v1';
+  var SKINS_STORAGE_KEY = 'fnaf_web_skins_v1';
+  var DEFAULT_SKINS = {
+    bonnie: 'default',
+    chica: 'default',
+    foxy: 'default',
+    freddy: 'default',
+    golden_freddy: 'default',
+    sinLlave: 'default',
+    choco: 'default'
+  };
   var HOUR_DURATION_SEC = 60; // 1 hora del juego = 60s reales (total 6 minutos = 360s)
   var CHOCO_MAX = 5;
   var RESTOCK_DURATION = 2.8;
@@ -29,6 +40,14 @@
 
     this.state = STATES.MENU;
     this.unlockedNight = this._loadUnlockedNight();
+    this.graphicsQuality = this._loadQuality();
+    if (typeof this.renderer.setQuality === 'function') {
+      this.renderer.setQuality(this.graphicsQuality);
+    }
+    this.skins = this._loadSkins();
+    if (typeof this.renderer.setSkins === 'function') {
+      this.renderer.setSkins(this.skins);
+    }
     this.selectedNight = Math.min(5, this.unlockedNight);
     this.isCustomNight = false;
     this.timeScale = 1; // 1 = real (6 min), 4 = pruebas (1.5 min)
@@ -113,7 +132,9 @@
     this.outageTimer = 0;
 
     this.lastFrameTime = performance.now();
+    this.lastRenderTime = performance.now();
     this.totalTime = 0;
+    this.hudThrottleTimer = 0;
 
     this._cacheDOM();
     this._bindEvents();
@@ -123,15 +144,61 @@
 
     var self = this;
     function tick(now) {
-      var dt = Math.min(0.1, (now - self.lastFrameTime) / 1000);
+      window.requestAnimationFrame(tick);
+      if (document.hidden) {
+        self.lastFrameTime = now;
+        return;
+      }
+      if (self.graphicsQuality === 'low' && now - self.lastRenderTime < 31) {
+        return;
+      }
+      var dt = Math.min(0.1, Math.max(0.001, (now - self.lastFrameTime) / 1000));
       self.lastFrameTime = now;
+      self.lastRenderTime = now;
       self.totalTime += dt;
       self._update(dt);
       self._render();
-      window.requestAnimationFrame(tick);
     }
     window.requestAnimationFrame(tick);
   }
+
+  GameEngine.prototype._loadSkins = function () {
+    var result = Object.assign({}, DEFAULT_SKINS);
+    try {
+      var raw = window.localStorage.getItem(SKINS_STORAGE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          for (var k in DEFAULT_SKINS) {
+            if (typeof parsed[k] === 'string' && parsed[k]) {
+              result[k] = parsed[k];
+            }
+          }
+        }
+      }
+    } catch (e) {}
+    return result;
+  };
+
+  GameEngine.prototype._saveSkins = function () {
+    try {
+      window.localStorage.setItem(SKINS_STORAGE_KEY, JSON.stringify(this.skins));
+    } catch (e) {}
+  };
+
+  GameEngine.prototype._loadQuality = function () {
+    try {
+      var raw = window.localStorage.getItem(QUALITY_STORAGE_KEY);
+      if (raw === 'auto' || raw === 'low' || raw === 'high') return raw;
+    } catch (e) {}
+    return 'auto';
+  };
+
+  GameEngine.prototype._saveQuality = function (q) {
+    try {
+      window.localStorage.setItem(QUALITY_STORAGE_KEY, String(q));
+    } catch (e) {}
+  };
 
   GameEngine.prototype._loadUnlockedNight = function () {
     try {
@@ -170,6 +237,7 @@
       btnGalleryLighting: document.getElementById('btn-gallery-lighting'),
       btnInstallApp: document.getElementById('btn-install-app'),
       btnMenuMute: document.getElementById('btn-menu-mute'),
+      selectQuality: document.getElementById('select-quality'),
       selectTimescale: document.getElementById('select-timescale'),
       chkRadar: document.getElementById('chk-radar'),
 
@@ -216,6 +284,9 @@
       btnHangupCall: document.getElementById('btn-hangup-call'),
       breakerBanner: document.getElementById('breaker-banner'),
       breakerBannerText: document.getElementById('breaker-banner-text'),
+      chismiDoorAlert: document.getElementById('chismi-door-alert'),
+      chismiAlertTime: document.getElementById('chismi-alert-time'),
+      chismiAlertSub: document.getElementById('chismi-alert-sub'),
       hallucinationFlash: document.getElementById('hallucination-flash'),
 
       cctvCamTitle: document.getElementById('cctv-cam-title'),
@@ -226,8 +297,7 @@
       chismiPhaseBadge: document.getElementById('chismi-phase-badge'),
       chismiPatienceFill: document.getElementById('chismi-patience-fill'),
       chismiPatienceVal: document.getElementById('chismi-patience-val'),
-      btnChismiYaVoy: document.getElementById('btn-chismi-yavoy'),
-      btnChismiSlit: document.getElementById('btn-chismi-slit'),
+      btnChismiGiveChoco: document.getElementById('btn-chismi-give-choco'),
       cam3ChismiAlert: document.getElementById('cam3-chismi-alert'),
 
       winClock: document.getElementById('win-clock'),
@@ -248,6 +318,7 @@
     this.modelCanvases = Array.prototype.slice.call(document.querySelectorAll('.model-canvas'));
     this.modelTabButtons = Array.prototype.slice.call(document.querySelectorAll('.model-tab-btn'));
     this.modelDossierCards = Array.prototype.slice.call(document.querySelectorAll('.model-dossier-card'));
+    this.skinButtons = Array.prototype.slice.call(document.querySelectorAll('.skin-btn'));
     this.radarNodes = {};
     var radarSpans = document.querySelectorAll('.radar-dots');
     for (var i = 0; i < radarSpans.length; i++) {
@@ -318,6 +389,19 @@
       });
     }
 
+    if (this.dom.selectQuality) {
+      this.dom.selectQuality.value = this.graphicsQuality;
+      this.dom.selectQuality.addEventListener('change', function () {
+        var val = this.value;
+        if (val !== 'auto' && val !== 'low' && val !== 'high') val = 'auto';
+        self.graphicsQuality = val;
+        self._saveQuality(val);
+        if (typeof self.renderer.setQuality === 'function') {
+          self.renderer.setQuality(val);
+        }
+      });
+    }
+
     this.dom.selectTimescale.addEventListener('change', function () {
       self.timeScale = parseInt(this.value, 10) || 1;
     });
@@ -372,6 +456,14 @@
       this.modelTabButtons[mt].addEventListener('click', function () {
         var tabId = this.getAttribute('data-model-tab');
         self._selectModelTab(tabId);
+      });
+    }
+
+    for (var sk = 0; sk < this.skinButtons.length; sk++) {
+      this.skinButtons[sk].addEventListener('click', function () {
+        var charId = this.getAttribute('data-skin-char');
+        var skinId = this.getAttribute('data-skin-id');
+        self._setSkin(charId, skinId);
       });
     }
 
@@ -487,29 +579,16 @@
       });
     }
 
-    if (this.dom.btnChismiYaVoy) {
-      this.dom.btnChismiYaVoy.addEventListener('click', function () {
+    if (this.dom.btnChismiGiveChoco) {
+      this.dom.btnChismiGiveChoco.addEventListener('click', function () {
         self.audio.init();
         if (self.state !== STATES.PLAYING || !self.monitorOpen || self.currentCam !== 'CAM 3') return;
-        var res = self.ai.sinLlaveSayYaVoy();
+        if (self.chocoStock <= 0) return;
+        var res = self.ai.sinLlaveGiveChoco();
         if (res && res.ok) {
-          self.power = Math.max(0, self.power - (res.powerCost || 1));
-          if (self.power <= 0) {
-            self._triggerPowerOutage();
-            return;
-          }
-          self._updateHUD();
-        }
-      });
-    }
-
-    if (this.dom.btnChismiSlit) {
-      this.dom.btnChismiSlit.addEventListener('click', function () {
-        self.audio.init();
-        if (self.state !== STATES.PLAYING || !self.monitorOpen || self.currentCam !== 'CAM 3') return;
-        var res = self.ai.sinLlaveOpenSlit(self._buildGameStateSnapshot());
-        if (res && res.ok) {
-          if (res.chicaEnteredDoor) self.chicaWindowScared = false;
+          self.chocoStock = 0;
+          self.restocking = false;
+          self.restockTimer = 0;
           self._updateHUD();
         }
       });
@@ -891,7 +970,34 @@
     if (this.dom.menuStarBadge) {
       this.dom.menuStarBadge.classList.toggle('hidden', this.unlockedNight < 6);
     }
+    this._syncSkinButtons();
     this._updateMuteButtons();
+  };
+
+  GameEngine.prototype._syncSkinButtons = function () {
+    for (var i = 0; i < this.skinButtons.length; i++) {
+      var btn = this.skinButtons[i];
+      var charId = btn.getAttribute('data-skin-char');
+      var skinId = btn.getAttribute('data-skin-id');
+      btn.classList.toggle('active', (this.skins[charId] || 'default') === skinId);
+    }
+  };
+
+  GameEngine.prototype._setSkin = function (charId, skinId) {
+    if (!charId || !skinId) return;
+    this.skins[charId] = skinId;
+    this._saveSkins();
+    if (charId === 'choco') {
+      if (typeof this.renderer.setChocoSkin === 'function') {
+        this.renderer.setChocoSkin(skinId);
+      }
+    } else if (typeof this.renderer.setCharacterSkin === 'function') {
+      this.renderer.setCharacterSkin(charId, skinId);
+    }
+    this._syncSkinButtons();
+    if (this.galleryOpen) {
+      this._renderModelsGallery();
+    }
   };
 
   GameEngine.prototype._setGalleryOpen = function (open) {
@@ -899,6 +1005,7 @@
     this.dom.screenModels.classList.toggle('hidden', !this.galleryOpen);
     this.dom.screenMenu.classList.toggle('hidden', this.galleryOpen || this.state !== STATES.MENU);
     if (this.galleryOpen) {
+      this._syncSkinButtons();
       this._renderModelsGallery();
     }
   };
@@ -1260,6 +1367,7 @@
 
     this._recomputeUsage();
     this._updateCanvasCursor();
+    this._updateHUD();
   };
 
   GameEngine.prototype._selectCamera = function (camId, silent) {
@@ -1286,6 +1394,7 @@
 
     if (!silent && this.monitorOpen) {
       this.ai.onCameraViewed(camId, this._buildGameStateSnapshot());
+      this._updateHUD();
     }
   };
 
@@ -1495,7 +1604,11 @@
       } else if (this.outagePhase === 2 && this.outageTimer <= 0) {
         this._triggerJumpscare('freddy');
       }
-      this._updateHUD();
+      this.hudThrottleTimer += dt;
+      if (this.hudThrottleTimer >= 0.08) {
+        this.hudThrottleTimer = 0;
+        this._updateHUD();
+      }
       return;
     }
 
@@ -1685,7 +1798,11 @@
       return;
     }
 
-    this._updateHUD();
+    this.hudThrottleTimer += dt;
+    if (this.hudThrottleTimer >= 0.08) {
+      this.hudThrottleTimer = 0;
+      this._updateHUD();
+    }
   };
 
   GameEngine.prototype._updateHUD = function () {
@@ -1749,38 +1866,55 @@
 
     var sinActive = this.ai && this.ai.levels && this.ai.levels.sinLlave > 0;
     var sinState = this.ai ? this.ai.sinLlave : null;
+    var sinPresent = sinActive && !!(sinState && sinState.present);
+    var secsLeft = sinPresent ? Math.max(0, Math.ceil(sinState.timeLeft)) : 0;
+
+    if (this.dom.chismiDoorAlert) {
+      var showDoorAlert =
+        this.state === STATES.PLAYING && sinPresent && !(this.monitorOpen && this.currentCam === 'CAM 3');
+      this.dom.chismiDoorAlert.classList.toggle('hidden', !showDoorAlert);
+      if (showDoorAlert) {
+        this.dom.chismiDoorAlert.classList.toggle('crit', secsLeft <= 7 || sinState.phase >= 3);
+        if (this.dom.chismiAlertTime) {
+          this.dom.chismiAlertTime.textContent = secsLeft + 's';
+        }
+        if (this.dom.chismiAlertSub) {
+          this.dom.chismiAlertSub.textContent =
+            this.chocoStock > 0
+              ? 'Ve a CAM 3 y dale tus chocolates'
+              : '¡Repón chocolates [R] y ve a CAM 3!';
+        }
+      }
+    }
 
     if (this.dom.cam3ChismiAlert) {
-      var showAlert3 = this.state === STATES.PLAYING && this.monitorOpen && sinActive && sinState && sinState.paciencia < 40;
+      var showAlert3 = this.state === STATES.PLAYING && this.monitorOpen && sinPresent;
       this.dom.cam3ChismiAlert.classList.toggle('hidden', !showAlert3);
     }
 
     if (this.dom.chismiCamPanel && sinState) {
-      var showChismiPanel = this.state === STATES.PLAYING && this.monitorOpen && this.currentCam === 'CAM 3' && sinActive;
+      var showChismiPanel = this.state === STATES.PLAYING && this.monitorOpen && this.currentCam === 'CAM 3' && sinPresent;
       this.dom.chismiCamPanel.classList.toggle('hidden', !showChismiPanel);
       if (showChismiPanel) {
         var pac = Math.round(sinState.paciencia);
-        if (this.dom.chismiPatienceVal) this.dom.chismiPatienceVal.textContent = pac + '%';
+        if (this.dom.chismiPatienceVal) this.dom.chismiPatienceVal.textContent = secsLeft + 's';
         if (this.dom.chismiPatienceFill) {
           this.dom.chismiPatienceFill.style.width = Math.max(0, Math.min(100, sinState.paciencia)) + '%';
           this.dom.chismiPatienceFill.className = 'chismi-fill';
-          if (pac < 40) this.dom.chismiPatienceFill.classList.add('crit');
-          else if (pac < 70) this.dom.chismiPatienceFill.classList.add('warn');
+          if (pac < 35) this.dom.chismiPatienceFill.classList.add('crit');
+          else if (pac < 68) this.dom.chismiPatienceFill.classList.add('warn');
         }
         if (this.dom.chismiPhaseBadge) {
           this.dom.chismiPhaseBadge.textContent =
             sinState.phase >= 3 ? '¡GOLPEANDO!' : sinState.phase === 2 ? 'IMPACIENTE' : 'TRANQUILO';
           this.dom.chismiPhaseBadge.className = sinState.phase >= 3 ? 'crit' : sinState.phase === 2 ? 'warn' : '';
         }
-        if (this.dom.btnChismiYaVoy) {
-          var cd = Math.ceil(sinState.yaVoyCooldown);
-          this.dom.btnChismiYaVoy.disabled = cd > 0;
-          this.dom.btnChismiYaVoy.textContent = cd > 0
-            ? '🗣️ Espera ' + cd + 's...'
-            : '🗣️ Decir "Ya voy" (+25% · -1% ⚡)';
-        }
-        if (this.dom.btnChismiSlit) {
-          this.dom.btnChismiSlit.disabled = pac >= 99;
+        if (this.dom.btnChismiGiveChoco) {
+          this.dom.btnChismiGiveChoco.disabled = this.chocoStock <= 0;
+          this.dom.btnChismiGiveChoco.textContent =
+            this.chocoStock > 0
+              ? '🍫 Dar tus ' + this.chocoStock + ' chocolates (Se va)'
+              : '🍫 Sin chocolates — repón en oficina [R]';
         }
       }
     }
@@ -1860,6 +1994,7 @@
     if (this.state === STATES.MENU) {
       if (this.galleryOpen) {
         this._renderModelsGallery();
+        return;
       }
       this.renderer.renderMenuBackground(this.totalTime);
       return;

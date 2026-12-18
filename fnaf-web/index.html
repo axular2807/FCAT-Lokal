@@ -10,10 +10,10 @@
   <meta name="apple-mobile-web-app-title" content="Lokal Andoni">
   <meta name="format-detection" content="telephone=no">
   <title>5 Noches en Lokal Andoni</title>
-  <link rel="manifest" href="manifest.json?v=45">
+  <link rel="manifest" href="manifest.json?v=49">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <link rel="stylesheet" href="style.css?v=45">
+  <link rel="stylesheet" href="style.css?v=49">
   <script type="importmap">
     {
       "imports": {
@@ -61,7 +61,7 @@
           <div class="menu-actions">
             <button id="btn-start-game" type="button" class="btn-primary btn-hero">▶ COMENZAR TURNO</button>
             <div class="menu-actions-secondary">
-              <button id="btn-show-models" type="button" class="btn-secondary">MODELOS</button>
+              <button id="btn-show-models" type="button" class="btn-secondary">🎨 MODELOS Y SKINS</button>
               <button id="btn-open-config" type="button" class="btn-secondary">⚙ IA / AJUSTES</button>
               <button id="btn-menu-mute" type="button" class="btn-secondary">🔊 Sonido</button>
               <button id="btn-install-app" type="button" class="btn-secondary hidden">📲 Instalar</button>
@@ -123,6 +123,14 @@
           <div class="test-options">
             <div class="section-label">OPCIONES DE PRUEBA</div>
             <div class="option-row">
+              <label for="select-quality">Calidad gráfica:</label>
+              <select id="select-quality">
+                <option value="auto" selected>Auto (Recomendado)</option>
+                <option value="low">Rendimiento (Dispositivos antiguos)</option>
+                <option value="high">Alta (PC potente)</option>
+              </select>
+            </div>
+            <div class="option-row">
               <label for="select-timescale">Duración de la noche:</label>
               <select id="select-timescale">
                 <option value="1" selected>Estándar: 6 min (60s/hora)</option>
@@ -147,7 +155,7 @@
           <div class="models-header">
             <div>
               <p class="menu-kicker">LOKAL FAT</p>
-              <h2 class="models-title">MODELOS DE LOKAL ANDONI</h2>
+              <h2 class="models-title">MODELOS Y SKINS DE LOKAL ANDONI</h2>
             </div>
             <div class="models-header-actions">
               <button id="btn-gallery-lighting" type="button" class="btn-secondary">Iluminación: NORMAL</button>
@@ -162,6 +170,7 @@
             <button type="button" class="model-tab-btn" data-model-tab="freddy">RAT</button>
             <button type="button" class="model-tab-btn golden-tab" data-model-tab="golden_freddy">AXULAR</button>
             <button type="button" class="model-tab-btn chismi-tab" data-model-tab="sinLlave">CHISMI</button>
+            <button type="button" class="model-tab-btn choco-tab" data-model-tab="choco">🍫 CHOCO</button>
           </div>
 
           <div class="models-dossier-wrap">
@@ -172,6 +181,11 @@
                 <div class="dossier-header">
                   <div class="model-name">ANDONICAT</div>
                   <div class="model-tag">Ruta Izquierda · Pasillo Baños</div>
+                </div>
+                <div class="skin-selector-row">
+                  <span class="skin-selector-label">Skin:</span>
+                  <button type="button" class="skin-btn active" data-skin-char="bonnie" data-skin-id="default">Original</button>
+                  <button type="button" class="skin-btn" data-skin-char="bonnie" data-skin-id="muslim_classic">🕌 Traje Clásico Musulmán</button>
                 </div>
                 <div class="dossier-block">
                   <div class="dossier-block-title">PERFIL</div>
@@ -196,6 +210,11 @@
                   <div class="model-name">JOEL</div>
                   <div class="model-tag">Ruta Derecha · Pasillo Entrada</div>
                 </div>
+                <div class="skin-selector-row">
+                  <span class="skin-selector-label">Skin:</span>
+                  <button type="button" class="skin-btn active" data-skin-char="chica" data-skin-id="default">Original</button>
+                  <button type="button" class="skin-btn" data-skin-char="chica" data-skin-id="nike_tech">🧥 Nike Tech</button>
+                </div>
                 <div class="dossier-block">
                   <div class="dossier-block-title">PERFIL</div>
                   <p class="model-desc"><strong>Le gusta beber cerveza con la barriga al aire.</strong> Pelo corto ondulado, camiseta negra de tigre y papada con 3 pelos. Se pasea por la entrada del lokal a por tu chocolate.</p>
@@ -218,6 +237,11 @@
                 <div class="dossier-header">
                   <div class="model-name">NAVAJITAS</div>
                   <div class="model-tag">CAM 1C · Rincón VIP</div>
+                </div>
+                <div class="skin-selector-row">
+                  <span class="skin-selector-label">Skin:</span>
+                  <button type="button" class="skin-btn active" data-skin-char="foxy" data-skin-id="default">Original</button>
+                  <button type="button" class="skin-btn" data-skin-char="foxy" data-skin-id="shades_vape">🕶️ Gafas de Sol y Vapeador</button>
                 </div>
                 <div class="dossier-block">
                   <div class="dossier-block-title">PERFIL</div>
@@ -242,6 +266,11 @@
                   <div class="model-name">RAT</div>
                   <div class="model-tag">Sigilo · Ruta Derecha</div>
                 </div>
+                <div class="skin-selector-row">
+                  <span class="skin-selector-label">Skin:</span>
+                  <button type="button" class="skin-btn active" data-skin-char="freddy" data-skin-id="default">Original</button>
+                  <button type="button" class="skin-btn" data-skin-char="freddy" data-skin-id="rat_suit">🐀 Traje de Rata</button>
+                </div>
                 <div class="dossier-block">
                   <div class="dossier-block-title">PERFIL</div>
                   <p class="model-desc"><strong>Le gusta que le trepen.</strong> Lleva barba, bigote, gafas oscuras y gorra de leopardo. Se mueve en silencio por el lado derecho aprovechando cualquier despiste.</p>
@@ -264,6 +293,11 @@
                 <div class="dossier-header">
                   <div class="model-name">AXULAR</div>
                   <div class="model-tag">Alucinación · Esq. Nevera (CAM 2B)</div>
+                </div>
+                <div class="skin-selector-row">
+                  <span class="skin-selector-label">Skin:</span>
+                  <button type="button" class="skin-btn active" data-skin-char="golden_freddy" data-skin-id="default">Original</button>
+                  <button type="button" class="skin-btn" data-skin-char="golden_freddy" data-skin-id="golden_suit">🐻 Golden Freddy</button>
                 </div>
                 <div class="dossier-block">
                   <div class="dossier-block-title">PERFIL</div>
@@ -288,17 +322,47 @@
                   <div class="model-name">CHISMI (EL SIN LLAVE)</div>
                   <div class="model-tag">Puerta Exterior · CAM 3 (Puerta Entrada)</div>
                 </div>
+                <div class="skin-selector-row">
+                  <span class="skin-selector-label">Skin:</span>
+                  <button type="button" class="skin-btn active" data-skin-char="sinLlave" data-skin-id="default">Original</button>
+                  <button type="button" class="skin-btn" data-skin-char="sinLlave" data-skin-id="prisoner">⛓️ Preso</button>
+                </div>
                 <div class="dossier-block">
                   <div class="dossier-block-title">PERFIL</div>
                   <p class="model-desc">Se dejó las llaves fuera y espera tras el cristal translúcido de la puerta de <strong>CAM 3</strong> con su mochila, ropa de Nobita (polo amarillo y pantalón corto azul), perilla, bigote, raya en la ceja y el móvil iluminándole la cara.</p>
                 </div>
                 <div class="dossier-block attack">
                   <div class="dossier-block-title">⚔️ CÓMO ATACA</div>
-                  <p class="model-desc">Su <strong>Paciencia</strong> baja progresivamente en 4 fases (Tranquilo → Impaciente con voz/móvil → Golpeando la puerta y drenando tu <strong>Vigilia</strong>). Si llega al <strong>0%</strong>, fuerza la entrada con un jumpscare directo que <strong>ignora las puertas</strong>.</p>
+                  <p class="model-desc"><strong>Aparece aleatoriamente</strong> tras el cristal translúcido de <strong>CAM 3</strong> con una cuenta atrás (entre <strong>27s</strong> en Noche 1 y <strong>14s</strong> en 6/20) y te avisa con una alerta en pantalla aunque no estés mirando las cámaras. Si el tiempo llega a <strong>0s</strong>, fuerza la entrada con un jumpscare directo que <strong>ignora las puertas</strong>.</p>
                 </div>
                 <div class="dossier-block defense">
                   <div class="dossier-block-title">🛡️ CÓMO DEFENDERSE</div>
-                  <p class="model-desc">En <strong>CAM 3</strong> usa <strong>Decir "Ya voy"</strong> (+25% paciencia, -1% batería, 5s cooldown) o <strong>Abrir rendija</strong> (100% paciencia, pero si otro colega está en CAM 3 avanzará hacia tu puerta derecha).</p>
+                  <p class="model-desc">Cuando salte la alerta, entra en <strong>CAM 3</strong> y pulsa <strong>Dar todos tus chocolates</strong> antes de que se acabe el tiempo para que se vaya al instante (si tienes <strong>0/5</strong>, repón primero en la oficina con <strong>[R]</strong>).</p>
+                </div>
+              </div>
+            </article>
+
+            <!-- 7. CHOCOLATE DE LA MANO -->
+            <article class="model-dossier-card choco-card hidden" data-model-panel="choco">
+              <canvas class="model-canvas" data-model="choco" width="240" height="324"></canvas>
+              <div class="model-dossier-body">
+                <div class="dossier-header">
+                  <div class="model-name">CHOCOLATE ENROLADO</div>
+                  <div class="model-tag">Objeto en Primera Persona · Oficina</div>
+                </div>
+                <div class="skin-selector-row">
+                  <span class="skin-selector-label">Skin:</span>
+                  <button type="button" class="skin-btn active" data-skin-char="choco" data-skin-id="default">Original</button>
+                  <button type="button" class="skin-btn gold-skin" data-skin-char="choco" data-skin-id="gold">✨ Dorado</button>
+                  <button type="button" class="skin-btn diamond-skin" data-skin-char="choco" data-skin-id="diamond">💎 Diamante</button>
+                </div>
+                <div class="dossier-block">
+                  <div class="dossier-block-title">DESCRIPCIÓN</div>
+                  <p class="model-desc">Tu drysift mataballenas enrolado que sostienes en la oficina. Puedes personalizar su aspecto con acabado <strong>Dorado</strong> o <strong>Diamante</strong>.</p>
+                </div>
+                <div class="dossier-block defense">
+                  <div class="dossier-block-title">💨 USO EN PARTIDA</div>
+                  <p class="model-desc">Pulsa <strong>Calada [F]</strong> para recuperar <strong>Vigilia (+42%)</strong> (controla el medidor de <strong>Azúcar</strong> para no pasarte) o pulsa <strong>[R]</strong> para agarrar 5 nuevos cuando se acaben — o dáselos a <strong>Chismi</strong> en CAM 3.</p>
                 </div>
               </div>
             </article>
@@ -376,6 +440,13 @@
         <div id="breaker-banner" class="breaker-banner hidden pointer-none">
           <div id="breaker-banner-text" class="breaker-banner-text">⚡ ¡SALTARON LOS PLOMOS! Gírate [S] y sube el interruptor</div>
         </div>
+        <div id="chismi-door-alert" class="chismi-door-alert hidden pointer-none">
+          <div class="chismi-alert-top">
+            <span>🚪 ¡CHISMI EN LA PUERTA! (CAM 3)</span>
+            <strong id="chismi-alert-time" class="chismi-alert-time">20s</strong>
+          </div>
+          <div id="chismi-alert-sub" class="chismi-alert-sub">Ve a CAM 3 y dale tus chocolates</div>
+        </div>
         <div id="hallucination-flash" class="hallucination-flash hidden pointer-none">IT'S ME</div>
 
         <!-- Overlay CCTV (visible solo cuando monitorOpen === true) -->
@@ -395,13 +466,12 @@
               <strong id="chismi-phase-badge">TRANQUILO</strong>
             </div>
             <div class="chismi-patience-row">
-              <span>Paciencia:</span>
+              <span>Tiempo:</span>
               <div class="chismi-track"><div id="chismi-patience-fill" class="chismi-fill"></div></div>
-              <strong id="chismi-patience-val">100%</strong>
+              <strong id="chismi-patience-val">20s</strong>
             </div>
             <div class="chismi-actions">
-              <button id="btn-chismi-yavoy" type="button" class="btn-chismi">🗣️ Decir "Ya voy" (+25% · -1% ⚡)</button>
-              <button id="btn-chismi-slit" type="button" class="btn-chismi warn">🔓 Abrir rendija (100% · ¡Riesgo!)</button>
+              <button id="btn-chismi-give-choco" type="button" class="btn-chismi choco">🍫 Dar todos tus chocolates (Se va)</button>
             </div>
           </div>
 
@@ -486,11 +556,11 @@
   </div>
 
   <!-- Carga modular Three.js + logica principal -->
-  <script src="audio.js?v=45"></script>
-  <script src="ai.js?v=45"></script>
-  <script src="engine.js?v=45"></script>
+  <script src="audio.js?v=49"></script>
+  <script src="ai.js?v=49"></script>
+  <script src="engine.js?v=49"></script>
   <script type="module">
-    import { Renderer3D } from './camera3d.js?v=45';
+    import { Renderer3D } from './camera3d.js?v=49';
     window.FNAF = window.FNAF || {};
     window.FNAF.Renderer = Renderer3D;
     if (document.readyState === 'loading') {
