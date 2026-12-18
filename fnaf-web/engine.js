@@ -1702,19 +1702,19 @@
       var panSpeed = 0;
 
       if (this.keysDown.ArrowLeft) {
-        panSpeed -= 480;
+        panSpeed -= 640;
       }
       if (this.keysDown.ArrowRight) {
-        panSpeed += 480;
+        panSpeed += 640;
       }
 
       if (this.mouseInside) {
         if (this.mouseNormX < 0.28) {
           var strengthL = (0.28 - this.mouseNormX) / 0.28;
-          panSpeed -= strengthL * 540;
+          panSpeed -= strengthL * 700;
         } else if (this.mouseNormX > 0.72) {
           var strengthR = (this.mouseNormX - 0.72) / 0.28;
-          panSpeed += strengthR * 540;
+          panSpeed += strengthR * 700;
         }
       }
 
@@ -1724,10 +1724,10 @@
           var tSpeed = 0;
           if (this.touchPanNormX < 0.44) {
             var ratioL = (0.44 - this.touchPanNormX) / 0.44;
-            tSpeed = -(120 + ratioL * 320);
+            tSpeed = -(190 + ratioL * 450);
           } else if (this.touchPanNormX > 0.56) {
             var ratioR = (this.touchPanNormX - 0.56) / 0.44;
-            tSpeed = 120 + ratioR * 320;
+            tSpeed = 190 + ratioR * 450;
           }
           if (tSpeed !== 0) {
             panSpeed += tSpeed;

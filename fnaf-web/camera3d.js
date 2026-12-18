@@ -705,7 +705,7 @@ export class Renderer3D {
     const isOutage = state.mode === 'POWER_OUTAGE';
     const panNorm = (state.panOffset || 0) / PAN_MAX; // -1..1
     const targetYaw = state.lookingBack ? Math.PI : -panNorm * 0.98;
-    this.currentYaw += (targetYaw - this.currentYaw) * 0.22;
+    this.currentYaw += (targetYaw - this.currentYaw) * 0.28;
 
     const fx = !isOutage ? state.chocoEffect || 0 : 0;
     const awakeDrowsy = state.awake < 65 ? (65 - state.awake) / 65 : 0;
